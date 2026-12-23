@@ -210,7 +210,8 @@ if ( isset ( $_REQUEST ['radiatorsettings'] ) && ! $l_prehled ) {
 		$l_radiator = & $l_cile [$l_c];
 
 		foreach ( array ('required', 'night', 'comfort', 'offset' ) as $l_definition ) {
-			if ( ! is_numeric ( $_REQUEST [$l_definition] ?? null ) || ($l_jeprofil && $l_definition == 'required') ) {
+			// Profil obsahuje jen tydenni program, teploty ma kazdy radiator vlastni
+			if ( ! is_numeric ( $_REQUEST [$l_definition] ?? null ) || $l_jeprofil ) {
 				continue;
 			}
 			$l_radiator [$l_definition] = floatval ( $_REQUEST [$l_definition] );
@@ -236,6 +237,21 @@ if ( isset ( $_REQUEST ['radiatorsettings'] ) && ! $l_prehled ) {
 
 	}
 	unset ( $l_radiator, $l_cile );
+}
+
+// Teploty radiatoru zobrazene pri uprave profilu - ukladaji se k radiatorum (profil je neobsahuje)
+if ( (isset ( $_REQUEST ['radiatorsettings'] ) || isset ( $_REQUEST ['teplotysave'] )) && $_SESSION ['profil'] !== '' && is_array ( $_REQUEST ['teploty'] ?? null ) ) {
+	foreach ( $l_vybrane as $l_idx ) {
+		foreach ( array ('required', 'night', 'comfort', 'offset' ) as $l_definition ) {
+			$l_hodnota = $_REQUEST ['teploty'] [$l_idx] [$l_definition] ?? null;
+			if ( ! is_numeric ( $l_hodnota ) || floatval ( $l_hodnota ) == ($GLOBALS ['heating'] ['radiators'] [$l_idx] [$l_definition] ?? null) ) {
+				continue;
+			}
+			$GLOBALS ['heating'] ['radiators'] [$l_idx] [$l_definition] = floatval ( $l_hodnota );
+			$GLOBALS ['heating'] ['radiators'] [$l_idx] ['conf'] = 'modified';
+			$l_zmena = true;
+		}
+	}
 }
 
 // Kopie celeho radiatoru
@@ -497,11 +513,16 @@ switch ( $_SESSION ['mode'] ) {
 		}
 
 		if ( ! $l_prehled ) {
+			if ( $_SESSION ['profil'] !== '' ) {
+				// Teploty patri radiatorum, ne profilu - zobrazi se vlastni teploty vybranych radiatoru
+				echo '<div style="text-align:center;">Profil obsahuje jen týdenní program – teploty jsou vlastní pro každý radiátor (nahoře u radiátoru).</div>';
+			}
+			else {
 		?>
 		<div class="panel setting">
 		<div class="label">Teploty</div>
-		<?php if ( $_SESSION ['profil'] === '' ) { ?><label>Nastavené</label> <input type="text" name="required"
-			value="<?php echo $l_radiator["required"];?>"> <br> <?php } ?><label>Noční</label>
+		<label>Nastavené</label> <input type="text" name="required"
+			value="<?php echo $l_radiator["required"];?>"> <br> <label>Noční</label>
 		<input type="text" name="night"
 			value="<?php echo $l_radiator["night"];?>"> <br> <label>Denní</label>
 		<input type="text" name="comfort"
@@ -510,6 +531,7 @@ switch ( $_SESSION ['mode'] ) {
 			value="<?php echo $l_radiator["offset"];?>">
 	</div>
 <?php
+			}
 		foreach ( $l_dny as $l_den => $l_denstring ) {
 			echo '<div class="panel programator_den">';
 			echo '<div class="label">', htmlspecialchars ( $l_denstring ), "</div>";
@@ -542,8 +564,21 @@ switch ( $_SESSION ['mode'] ) {
 		if ( $_SESSION ['profil'] === '' ) {
 			echo $l_editor;
 		}
-		elseif ( $l_jeden ) {
-			echo '<div style="text-align:center;"><input type="button" value="Upravit vlastní nastavení radiátoru" onclick="document.location.href=\'?profil=\';"></div>';
+		else {
+			// Pri uprave profilu zustanou u radiatoru videt jeho vlastni teploty
+			foreach ( $l_vybrane as $l_idx ) {
+				$l_rad = $GLOBALS ['heating'] ['radiators'] [$l_idx];
+				echo '<div class="panel setting"><div class="label">', $l_jeden ? 'Teploty' : 'Teploty – ' . htmlspecialchars ( $l_rad ['name'] ), '</div>';
+				foreach ( array ('required' => 'Nastavené', 'night' => 'Noční', 'comfort' => 'Denní', 'offset' => 'Korekce' ) as $l_definition => $l_popis ) {
+					echo '<label>', $l_popis, '</label> <input type="text" name="teploty[', $l_idx, '][', $l_definition, ']" value="', htmlspecialchars ( ( string ) ($l_rad [$l_definition] ?? '') ), '"> <br>';
+				}
+				echo '</div>';
+			}
+			echo '<div style="text-align:center;"><input type="submit" name="teplotysave" value="Uložit teploty">';
+			if ( $l_jeden ) {
+				echo ' <input type="button" value="Upravit vlastní nastavení radiátoru" onclick="document.location.href=\'?profil=\';">';
+			}
+			echo '</div>';
 		}
 
 		// Kopirovani do statnich radiatoru

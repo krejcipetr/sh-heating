@@ -64,7 +64,11 @@ function radiators_clean_all () {
 	}
 	array_walk ( $GLOBALS [ 'heating' ][ 'radiators' ], 'radiator_clean' );
 	if ( is_array ( $GLOBALS [ 'heating' ][ 'profily' ] ?? null ) ) {
-		array_walk ( $GLOBALS [ 'heating' ][ 'profily' ], 'radiator_clean' );
+		foreach ( array_keys ( $GLOBALS [ 'heating' ][ 'profily' ] ) as $l_name ) {
+			// V profilu jen tydenni program - starsi profily mohly obsahovat i teploty
+			$GLOBALS [ 'heating' ][ 'profily' ][ $l_name ] = array_intersect_key ( ( array ) $GLOBALS [ 'heating' ][ 'profily' ][ $l_name ], array_flip ( PROFIL_POLE ) );
+			radiator_clean ( $GLOBALS [ 'heating' ][ 'profily' ][ $l_name ] );
+		}
 	}
 }
 
@@ -241,8 +245,11 @@ function radiator_interval_round ( $a_from, $a_to ) {
  * (radiator_effective), po skonceni se tak vzdy vrati puvodni rezim.
  */
 
-/** Polozky nastaveni, ktere profil obsahuje */
-const PROFIL_POLE = ['night', 'comfort', 'offset', 'pondeli', 'utery', 'streda', 'ctvrtek', 'patek', 'sobota', 'nedele'];
+/**
+ * Polozky nastaveni, ktere profil obsahuje - jen tydenni program.
+ * Teploty (nocni, denni, korekce) ma kazdy radiator vlastni, profil je nemeni.
+ */
+const PROFIL_POLE = ['pondeli', 'utery', 'streda', 'ctvrtek', 'patek', 'sobota', 'nedele'];
 
 /**
  * Sdilene profily
