@@ -111,6 +111,7 @@ function dovolena_decode ( $l_casti, $a_nastavena = null ) {
 		'to'   => date ( FORMAT_DOVOLENA, mktime ( $l_casti [ 4 ] % 24, 0, 0, $l_casti [ 6 ], $l_casti [ 5 ], 2000 + $l_casti [ 7 ] ) ),
 		'temp' => ($l_casti [ 8 ]) / 2);
 }
+
 /**
  * Zakoduje den
  *
@@ -158,7 +159,7 @@ function day_encode ( $a_definition ) {
 function dovolena_encode ( $a_definition ) {
 	$l_data = array_fill ( 0, 9, 0 );
 
-	if ( $a_definition == "null" || ! is_array ( $a_definition ) ) {
+	if ( $a_definition == "null" || !is_array ( $a_definition ) ) {
 		return $l_data;
 	}
 
@@ -182,7 +183,7 @@ function dovolena_encode ( $a_definition ) {
 function cometblue_open ( $a_mac, $a_pin, $a_max_retries = 3, $a_pins = 1 ) {
 	/* Nacteni ze zažízení */
 	ini_set ( "expect.timeout", 30 );
-	ini_set ( "expect.loguser", 1  );
+	ini_set ( "expect.loguser", testing ? 1 : 0 );
 
 	$l_retry = $a_max_retries;
 	while ( true ) {
@@ -449,10 +450,10 @@ function cometblue_sendconf ( $a_radiator, $a_pin ) {
 		// AUTO MODE ->MANUAL->AUTO - hlavice prepocita novy program.
 		// Musi byt PRED zapisem teplot: prepnutim do AUTO si hlavice vezme pozadovanou teplotu z programu
 		// a prepsala by rucne nastavenou 'required' (napr. plamen v GUI = denni teplota).
-		$l_output [] = [CHARACTERISTIC_SETTINGS[ 0 ], [($l_settings[0] | 0x1), $l_settings[ 1 ], $l_settings[ 2 ]]];
+		$l_output [] = [CHARACTERISTIC_SETTINGS[ 0 ], [($l_settings[ 0 ] | 0x1), $l_settings[ 1 ], $l_settings[ 2 ]]];
 		// Pri centralnim nocnim rezimu zustane hlavice v MANUAL a drzi 'required'.
 		if ( empty ( $a_radiator [ 'manual' ] ) ) {
-			$l_output [] = [CHARACTERISTIC_SETTINGS[ 0 ], [($l_settings[0] & 0xfe), $l_settings[ 1 ], $l_settings[ 2 ]]];
+			$l_output [] = [CHARACTERISTIC_SETTINGS[ 0 ], [($l_settings[ 0 ] & 0xfe), $l_settings[ 1 ], $l_settings[ 2 ]]];
 		}
 
 		// Teploty - pozadovana plati do dalsiho prepinaciho bodu programu
