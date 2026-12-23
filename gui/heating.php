@@ -22,7 +22,7 @@ if (isset($_REQUEST['changestate'])) {
 
     if ($l_radiator['control']['direction'] != $l_radiator['control']['heating']) {
     	if ( $l_radiator['control']['direction'] ) {
-    		$l_radiator['control']['runningfrom'] = strftime ( "%x %X" );
+    		$l_radiator['control']['runningfrom'] = date ( FORMAT_DATETIME );
     	}
     	else {
     		$l_radiator ['statistic'] ['day'] [$l_day] += (time () - strtotime ( $l_radiator ['control'] ['runningfrom'] )) / 60;
@@ -146,7 +146,7 @@ foreach ($GLOBALS['heating']['radiators'] as $l_idx => $l_radiator) {
 <div>
 <?php
 
-echo strftime("%x %X"), " => ", $GLOBALS['heating']['next'];
+echo date(FORMAT_DATETIME), " => ", $GLOBALS['heating']['next'];
 ?>
 &nbsp;<a href="?refresh">Obnovit</a>
 	</div>

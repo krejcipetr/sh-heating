@@ -239,16 +239,16 @@ function bridgeclient_message ( $message ) {
 
 				$l_config = strtotime ( $l_config );
 
-				fprintf ( STDOUT, "MQTT: New time of synchronization to %s" . PHP_EOL, strftime ( "%x %X", $l_config ) );
+				fprintf ( STDOUT, "MQTT: New time of synchronization to %s" . PHP_EOL, date ( FORMAT_DATETIME, $l_config ) );
 
 				$l_synchro = $l_config - 60 - 20 * count ( $GLOBALS ['heating'] ['radiators'] );
 
 				if ( $l_synchro > time () ) {
-					// fprintf ( STDOUT, "Set to %s" . PHP_EOL, strftime("%X",$l_synchro ));
+					// fprintf ( STDOUT, "Set to %s" . PHP_EOL, date("H:i:s",$l_synchro ));
 					$GLOBALS ['synchro'] = $l_synchro;
 				}
 				else {
-					fprintf ( STDERR, "Old synch time %s\nNot set." . PHP_EOL, strftime ( "%X", $l_synchro ) );
+					fprintf ( STDERR, "Old synch time %s\nNot set." . PHP_EOL, date ( "H:i:s", $l_synchro ) );
 				}
 				break;
 

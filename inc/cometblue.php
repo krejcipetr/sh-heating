@@ -89,16 +89,16 @@ function day_decode ( $l_casy ) {
  */
 function dovolena_decode ( $l_casti ) {
 
-	if ( $l_casti [ 2 ] == '00' ) {
+	if ( empty ( $l_casti ) || $l_casti [ 2 ] == 0 ) {
 		return null;
 	}
 
+	// bajty: hodina, den, mesic, rok (2 cislice) - od, to same do, teplota * 2
 	return array(
-		'from' => sprintf ( "%02d/%02d/%02d %02d", ($l_casti [ 2 ]), ($l_casti [ 1 ]), ($l_casti [ 3 ]), ($l_casti [ 0 ]) % 24 ),
-		'to'   => sprintf ( "%02d/%02d/%02d %02d", ($l_casti [ 6 ]), ($l_casti [ 5 ]), ($l_casti [ 7 ]), ($l_casti [ 4 ]) % 24 ),
+		'from' => date ( FORMAT_DOVOLENA, mktime ( $l_casti [ 0 ] % 24, 0, 0, $l_casti [ 2 ], $l_casti [ 1 ], 2000 + $l_casti [ 3 ] ) ),
+		'to'   => date ( FORMAT_DOVOLENA, mktime ( $l_casti [ 4 ] % 24, 0, 0, $l_casti [ 6 ], $l_casti [ 5 ], 2000 + $l_casti [ 7 ] ) ),
 		'temp' => ($l_casti [ 8 ]) / 2);
 }
-
 /**
  * Zakoduje den
  *
@@ -143,26 +143,23 @@ function day_encode ( $a_definition ) {
 function dovolena_encode ( $a_definition ) {
 	$l_data = array_fill ( 0, 9, 0 );
 
-	if ( $a_definition == "null" || $a_definition === null ) {
+	if ( $a_definition == "null" || ! is_array ( $a_definition ) ) {
 		return $l_data;
 	}
 
-	$l_p = '';
-	preg_match ( "/([0-9]{2})\\/([0-9]{2})\\/([0-9]{2}) ([0-9]{2})/", $a_definition [ 'from' ], $l_p );
+	$l_from = dovolena_time ( $a_definition [ 'from' ] ?? '' );
+	$l_to = dovolena_time ( $a_definition [ 'to' ] ?? '' );
+	if ( $l_from === false || $l_to === false ) {
+		error_log ( "Chybne datum dovolene: " . json_encode ( $a_definition ) );
+		return $l_data;
+	}
 
-	$l_data [ 0 ] = $l_p [ 4 ];
-	$l_data [ 1 ] = $l_p [ 2 ];
-	$l_data [ 2 ] = $l_p [ 1 ];
-	$l_data [ 3 ] = $l_p [ 3 ];
-
-	preg_match ( "/([0-9]{2})\\/([0-9]{2})\\/([0-9]{2}) ([0-9]{2})/", $a_definition [ 'to' ], $l_p );
-
-	$l_data [ 4 ] = $l_p [ 4 ];
-	$l_data [ 5 ] = $l_p [ 2 ];
-	$l_data [ 6 ] = $l_p [ 1 ];
-	$l_data [ 7 ] = $l_p [ 3 ];
-
-	$l_data [ 8 ] = $a_definition [ 'temp' ] * 2;
+	// bajty: hodina, den, mesic, rok (2 cislice) - od, to same do, teplota * 2
+	$l_data = [
+		intval ( date ( "G", $l_from ) ), intval ( date ( "j", $l_from ) ), intval ( date ( "n", $l_from ) ), intval ( date ( "y", $l_from ) ),
+		intval ( date ( "G", $l_to ) ), intval ( date ( "j", $l_to ) ), intval ( date ( "n", $l_to ) ), intval ( date ( "y", $l_to ) ),
+		intval ( round ( floatval ( $a_definition [ 'temp' ] ) * 2 ) )
+	];
 
 	return $l_data;
 }
@@ -236,7 +233,7 @@ function cometblue_open ( $a_mac, $a_pin, $a_max_retries = 3, $a_pins = 1 ) {
 				break;
 
 			case 'END' :
-			case "EXP_TIMEOUT" :
+			case EXP_TIMEOUT :
 				break 2;
 
 			default :
@@ -265,12 +262,13 @@ function cometblue_close ( $stream ) {
 	}
 	fwrite ( $stream, chr ( 3 ) );
 
+	// Vola se z bloku finally, proto nesmi vyhodit vyjimku - jen zaloguje
 	$cases = array(array("Shutting down...", "OK"));
 	switch ( expect_expectl ( $stream, $cases ) ) {
 		case "OK" :
 			break;
 		default :
-			throw new Exception ( "Chyba" );
+			fprintf ( STDERR, "btgatt-client se neukoncil korektne" . PHP_EOL );
 	}
 }
 
@@ -321,6 +319,7 @@ function cometblue_writevalue ( $stream, $l_btdefs, $l_outputdef ) {
  * @return boolean|array
  */
 function cometblue_receiveconf ( $a_mac, $a_pin ) {
+	$stream = null;
 	try {
 
 		list( $stream, $l_btdefs ) = cometblue_open ( $a_mac, $a_pin );
@@ -401,6 +400,7 @@ function cometblue_receiveconf ( $a_mac, $a_pin ) {
  */
 function cometblue_sendconf ( $a_radiator, $a_pin ) {
 
+	$stream = null;
 	try {
 
 		list( $stream, $l_btdefs ) = cometblue_open ( $a_radiator[ 'mac' ], $a_pin, 3, 2 );

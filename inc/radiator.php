@@ -66,7 +66,7 @@ function & radiator_getbyname ( $a_name ) {
 
 function radiator_clean ( &$l_radiator ) {
 	foreach ( ['pondeli', 'utery', 'streda', 'ctvrtek', 'patek', 'sobota', 'nedele'] as $x ) {
-		$l_radiator[ $x ] = array_filter ( $l_radiator[ $x ],
+		$l_radiator[ $x ] = array_filter ( is_array ( $l_radiator[ $x ] ?? null ) ? $l_radiator[ $x ] : [],
 			function ( $v ) {
 				return $v[ 'from' ] != '' && $v[ 'to' ] != '';
 			}
@@ -76,4 +76,32 @@ function radiator_clean ( &$l_radiator ) {
 		} );
 	}
 
+	// Dovolena vzdy ve formatu FORMAT_DOVOLENA (prevede i stary format m/d/y)
+	if ( is_array ( $l_radiator[ 'dovolena' ] ?? null ) ) {
+		foreach ( ['from', 'to'] as $x ) {
+			$l_time = dovolena_time ( $l_radiator[ 'dovolena' ][ $x ] ?? '' );
+			if ( $l_time !== false ) {
+				$l_radiator[ 'dovolena' ][ $x ] = date ( FORMAT_DOVOLENA, $l_time );
+			}
+		}
+	}
+}
+
+/**
+ * Prevede zacatek/konec dovolene na timestamp.
+ * Prijme FORMAT_DOVOLENA ("d.m.Y H"), stary format "m/d/y H" i s minutami (":00" z GUI).
+ *
+ * @param string $a_value
+ * @return integer|false
+ */
+function dovolena_time ( $a_value ) {
+	$a_value = trim ( ( string ) $a_value );
+	if ( $a_value === '' ) {
+		return false;
+	}
+	// Jen hodina bez minut - strtotime potrebuje HH:MM
+	if ( preg_match ( '/ [0-9]{1,2}$/', $a_value ) ) {
+		$a_value .= ':00';
+	}
+	return strtotime ( $a_value );
 }

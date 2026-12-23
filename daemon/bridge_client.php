@@ -26,7 +26,7 @@ $GLOBALS [ 'synchro' ] = INTERVAL * 60 + time ();
 while ( !$GLOBALS [ 'stop' ] ) {
 
 	$GLOBALS [ 'now' ] = 0;
-	printf ( "Processing MQTT to %s" . PHP_EOL, strftime ( "%X", $GLOBALS [ 'synchro' ] ) );
+	printf ( "Processing MQTT to %s" . PHP_EOL, date ( "H:i:s", $GLOBALS [ 'synchro' ] ) );
 	while ( !$GLOBALS [ 'now' ] && !$GLOBALS [ 'stop' ] && time () < $GLOBALS [ 'synchro' ] ) {
 		try {
 			$GLOBALS [ 'bridge' ] [ 'client' ]->loop ();
@@ -46,7 +46,7 @@ while ( !$GLOBALS [ 'stop' ] ) {
 		$GLOBALS [ 'synchro' ] = INTERVAL * 60 + time ();
 	}
 
-	printf ( "\n===============  %s  ================= \n", strftime ( "%X" ) );
+	printf ( "\n===============  %s  ================= \n", date ( "H:i:s" ) );
 
 	fprintf ( STDOUT, "Reading radiators" . PHP_EOL );
 
@@ -98,14 +98,14 @@ while ( !$GLOBALS [ 'stop' ] ) {
 		}
 		else {
 			// Urci required podle definice
-			$l_defindex = ['pondeli', 'utery', 'streda', 'ctvrtek', 'patek', 'sobota', 'nedele'] [ intval ( date ( "w" ) ) ];
+			$l_defindex = ['pondeli', 'utery', 'streda', 'ctvrtek', 'patek', 'sobota', 'nedele'] [ intval ( date ( "N" ) ) - 1 ];
 			$l_daydef = $l_radiator[ $l_defindex ];
 			// Je cas v nejakem intervalu?
-			$l_cas = strftime ( "%H:%M" );
+			$l_cas = date ( "H:i" );
 			$l_platne = array_filter ( $l_daydef, function ( $l_daydef ) use ( $l_cas ) {
 				return $l_daydef[ 'from' ] <= $l_cas && $l_cas <= $l_daydef[ 'to' ];
 			} );
-			$l_requiredtemp = count ( $l_platne ) > 1 ? $l_radiator[ 'comfort' ] : $l_radiator[ 'night' ];
+			$l_requiredtemp = count ( $l_platne ) > 0 ? $l_radiator[ 'comfort' ] : $l_radiator[ 'night' ];
 			echo "Setting required to ", $l_requiredtemp, PHP_EOL;
 			$l_radiator [ 'required' ] = $l_requiredtemp;
 		}

@@ -10,5 +10,13 @@ define("delaydisplay", 2);
 
 date_default_timezone_set("Europe/Prague");
 
+// Ceske prostredi - jen LC_TIME, LC_NUMERIC necháváme "C", jinak by printf("%f") psal desetinnou carku
+setlocale(LC_TIME, "cs_CZ.UTF-8", "cs_CZ.utf8", "cs_CZ");
+
+// Format data a casu pro ukladani i zobrazeni (cte se zpet pres strtotime, proto 4mistny rok)
+define("FORMAT_DATETIME", "d.m.Y H:i:s");
+// Format zacatku/konce dovolene - hlavice Comet Blue pracuje s celymi hodinami
+define("FORMAT_DOVOLENA", "d.m.Y H");
+
 $GLOBALS['logs'] = realpath(dirname(__FILE__)) . "/state/";
 

@@ -1,73 +1,66 @@
 <?php
 
-require_once 'inc/bt04a.php';
-require_once 'inc/esp8266.php';
+/*
+ * Zdroje tepla (kotle) se spinaji pouze pres rele na ESP8266 s firmwarem ESPEasy.
+ * type_params: "<ip/host>,<cislo GPIO rele>", napr. "192.168.1.50,12"
+ */
+
 require_once 'inc/easyesp8266.php';
 
-function source_getstate($a_source) {
-	switch ($a_source['type']) {
-		case 'BT-04A':
-			return bt04a_getstate($a_source['type_params']);
-		case 'ESP8266':
-			return false;
-		case 'EASYESP8266':
-			return false;
+define ( 'SOURCE_TYPE', 'EASYESP8266' );
+
+/**
+ * Overi, ze zdroj je typu ESPEasy, jinak zaloguje chybu
+ *
+ * @param array $a_source
+ * @return boolean
+ */
+function source_supported ( $a_source ) {
+	if ( ($a_source ['type'] ?? '') === SOURCE_TYPE ) {
+		return true;
 	}
+	error_log ( sprintf ( "Zdroj [%s] ma nepodporovany typ [%s], podporovany je pouze %s", $a_source ['name'] ?? '?', $a_source ['type'] ?? '', SOURCE_TYPE ) );
 	return false;
 }
 
-function source_on($a_source) {
-	switch ($a_source['type']) {
-		case 'BT-04A':
-			return bt04a_on($a_source['type_params']);
-		case 'ESP8266':
-			return esp8266_switch_on($a_source['type_params']);
-		case 'EASYESP8266':
-			return easyesp8266_switch_on($a_source['type_params']);
-	}
+/**
+ * Stav rele ESPEasy zatim necteme
+ *
+ * @param array $a_source
+ * @return boolean
+ */
+function source_getstate ( $a_source ) {
 	return false;
 }
 
-function source_off($a_source) {
-	switch ($a_source['type']) {
-		case 'BT-04A':
-			return bt04a_off($a_source['type_params']);
-		case 'ESP8266':
-			return esp8266_switch_off($a_source['type_params']);
-		case 'EASYESP8266':
-			return easyesp8266_switch_off($a_source['type_params']);
+function source_on ( $a_source ) {
+	if ( ! source_supported ( $a_source ) ) {
+		return false;
 	}
-	return false;
+	return easyesp8266_switch_on ( $a_source ['type_params'] );
 }
 
-function source_init($a_source) {
-	switch ($a_source['type']) {
-		case 'BT-04A':
-			return true;
-		case 'ESP8266':
-			return esp8266_init($a_source['type_params']);
-		case 'EASYESP8266':
-			return true;
+function source_off ( $a_source ) {
+	if ( ! source_supported ( $a_source ) ) {
+		return false;
 	}
-	return false;
+	return easyesp8266_switch_off ( $a_source ['type_params'] );
 }
 
-function source_close() {
-	esp8266_close();
-
-	return true;
+function source_init ( $a_source ) {
+	return source_supported ( $a_source );
 }
 
 /**
  * @param string $a_name
  * @return unknown|boolean
  */
-function & source_getbyname($a_name) {
+function & source_getbyname ( $a_name ) {
 	foreach ( array_keys ( $GLOBALS ['heating'] ['sources'] ) as $l_idx ) {
-		if ( $GLOBALS ['heating'] ['sources'] [$l_idx]['name'] == $a_name ) {
+		if ( $GLOBALS ['heating'] ['sources'] [$l_idx] ['name'] == $a_name ) {
 			return $GLOBALS ['heating'] ['sources'] [$l_idx];
 		}
 	}
-	return false;
-
+	$l_false = false;
+	return $l_false;
 }

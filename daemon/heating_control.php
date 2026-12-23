@@ -8,8 +8,6 @@ require_once 'inc/source.php';
 
 define("RECONFIGUREINTERVAL", 60);
 
-radiators_load ();
-
 if ( ! $argv [1] ) {
 	$l_configfile = 'bridge.json';
 }
@@ -46,7 +44,7 @@ printf ( "End" . PHP_EOL );
 while ( true ) {
 	/* URCENI DALSIHO CASU ZPRACOVANI */
 	$l_next = time () + 60 * INTERVAL;
-	$GLOBALS ['heating'] ['next'] = strftime ( "%x %X", $l_next );
+	$GLOBALS ['heating'] ['next'] = date ( FORMAT_DATETIME, $l_next );
 	radiators_save ();
 	bridge_publish('synchro', $GLOBALS ['heating'] ['next']);
 
@@ -91,7 +89,7 @@ while ( true ) {
 	$l_lowbattery = array ();
 	$l_day = mktime ( 0, 0, 0 );
 
-	printf ( "\n===============  %s  ================= \n", strftime ( "%X" ) );
+	printf ( "\n===============  %s  ================= \n", date ( "H:i:s" ) );
 
 	$l_radiators = array_keys ( $GLOBALS ['heating'] ['radiators'] );
 
@@ -173,7 +171,7 @@ while ( true ) {
 				$l_radiator ['control'] ['runningfrom'] = null;
 			}
 			else {
-				$l_radiator ['control'] ['runningfrom'] = strftime ( "%x %X" );
+				$l_radiator ['control'] ['runningfrom'] = date ( FORMAT_DATETIME );
 			}
 		}
 
@@ -211,7 +209,7 @@ while ( true ) {
 				$l_source ['runningfrom'] = null;
 			}
 			else {
-				$l_source ['runningfrom'] = strftime ( "%x %X" );
+				$l_source ['runningfrom'] = date ( FORMAT_DATETIME );
 			}
 		}
 

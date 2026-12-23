@@ -61,7 +61,7 @@ if ( isset ( $_REQUEST ['dovolena'] ) ) {
 		$l_from = time ();
 	}
 	else {
-		$l_from = strtotime ( $_REQUEST ['from'] );
+		$l_from = dovolena_time ( $_REQUEST ['from'] );
 	}
 	if ( $l_from === false ) {
 		die ( "Chybne od" );
@@ -70,14 +70,14 @@ if ( isset ( $_REQUEST ['dovolena'] ) ) {
 		die ( "Chybne do" );
 	}
 	else {
-		$l_to = strtotime ( $_REQUEST ['to'] );
+		$l_to = dovolena_time ( $_REQUEST ['to'] );
 	}
 	if ( $l_to === false ) {
 		die ( "Chybne do" );
 	}
 
 	foreach ( $GLOBALS ['heating'] ['radiators'] as $l_idx => $l_radiator ) {
-		$GLOBALS ['heating'] ['radiators'] [$l_idx] ['dovolena'] = array ('from' => strftime ( "%x %H", $l_from ), 'to' => strftime ( "%x %H", $l_to ), "temp" => floatval ( $_REQUEST ["temp"] ) );
+		$GLOBALS ['heating'] ['radiators'] [$l_idx] ['dovolena'] = array ('from' => date ( FORMAT_DOVOLENA, $l_from ), 'to' => date ( FORMAT_DOVOLENA, $l_to ), "temp" => floatval ( $_REQUEST ["temp"] ) );
 		$GLOBALS ['heating'] ['radiators'] [$l_idx] ['conf'] = 'modified';
 	}
 }
@@ -123,7 +123,7 @@ if ( isset ( $_REQUEST ['radiatorsettings'] ) ) {
 				else {
 					$_REQUEST ['from' . $l_den . $l_idx2] = strtotime($_REQUEST ['from' . $l_den . $l_idx2]);
 					$_REQUEST ['to' . $l_den . $l_idx2] = strtotime($_REQUEST ['to' . $l_den . $l_idx2]);
-					$l_radiator [$l_den] [$l_idx2] = array ('from' => strftime("%H:%M",$_REQUEST ['from' . $l_den . $l_idx2]), 'to' => strftime("%H:%M", $_REQUEST ['to' . $l_den . $l_idx2]) );
+					$l_radiator [$l_den] [$l_idx2] = array ('from' => date("H:i",$_REQUEST ['from' . $l_den . $l_idx2]), 'to' => date("H:i", $_REQUEST ['to' . $l_den . $l_idx2]) );
 				}
 			}
 			ksort($l_radiator[$l_den], SORT_NUMERIC);
@@ -297,13 +297,10 @@ switch ( $_SESSION ['mode'] ) {
 		echo '<div class="panel setting">';
 		echo '<div class="label">Typ</div>';
 		echo '<label>Typ</label>';
-		echo '<select name="type">';
-		foreach ( array ("BT-04A", "ESP8266","EASYESP8266" ) as $l_type ) {
-			echo '<option value="', $l_type, '" ', (($l_type == $l_source ['type']) ? 'selected' : ''), '>', htmlspecialchars ( $l_type ), '</option>';
-		}
-		echo '</select>';
+		echo '<input type="hidden" name="type" value="', SOURCE_TYPE, '">';
+		echo '<span>ESPEasy relé</span>';
 		echo '<label>Nastavení</label>';
-		echo '<input type="text" name="type_params" value="', $l_source ['type_params'], '" >';
+		echo '<input type="text" name="type_params" placeholder="IP,GPIO" title="IP adresa ESPEasy a číslo GPIO relé, např. 192.168.1.50,12" value="', htmlspecialchars ( $l_source ['type_params'] ?? '' ), '" >';
 
 		echo '</div>';
 
@@ -409,7 +406,7 @@ echo "</form>";
 
 ?>
 <div>
-<?php echo strftime("%x %X"), " => ", $GLOBALS['heating']['next'];?>
+<?php echo date(FORMAT_DATETIME), " => ", $GLOBALS['heating']['next'];?>
 &nbsp;<a href="?refresh">obnovit</a>
 	</div>
 </body>
