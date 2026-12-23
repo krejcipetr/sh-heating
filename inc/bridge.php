@@ -287,6 +287,43 @@ function bridge_sendconfiguration ( $a_bridgeid ) {
 	}
 }
 
+/**
+ * Jednorazove publikovani zpravy mimo daemon (z GUI): pripoji se, posle a odpoji.
+ * Pouzije stejny broker jako daemon (bridge.json ve state/), ale vlastni client id -
+ * stejne id by broker povazoval za tentyz klient a odpojil by daemon.
+ *
+ * @return bool false = chybi rozsireni mosquitto, konfigurace nebo se nepodarilo odeslat
+ */
+function bridge_publish_once ( $a_func, $a_payload ) {
+	$l_configfile = $GLOBALS ['logs'] . 'bridge.json';
+	if ( ! class_exists ( 'Mosquitto\Client' ) || ! is_readable ( $l_configfile ) ) {
+		return false;
+	}
+	$l_config = json_decode ( file_get_contents ( $l_configfile ), true );
+	if ( empty ( $l_config ['host'] ) ) {
+		return false;
+	}
+
+	try {
+		$l_client = new Mosquitto\Client ( 'gui-' . getmypid () );
+		$l_client->connect ( $l_config ['host'], $l_config ['port'] ?? 1883 );
+		$l_odeslano = false;
+		$l_client->onPublish ( function () use ( &$l_odeslano ) {
+			$l_odeslano = true;
+		} );
+		$l_client->publish ( $a_func, json_encode ( $a_payload ), 1 );
+		// QoS 1: cekam na potvrzeni od brokeru, nejdele cca 2 s
+		for ( $l_i = 0; $l_i < 20 && ! $l_odeslano; $l_i ++ ) {
+			$l_client->loop ( 100 );
+		}
+		$l_client->disconnect ();
+		return $l_odeslano;
+	}
+	catch ( Mosquitto\Exception $e ) {
+		return false;
+	}
+}
+
 function bridge_publish ( $a_func, $a_payload ) {
 	$GLOBALS ['bridge'] ['client']->publish ( $a_func, json_encode ( $a_payload ) );
 }

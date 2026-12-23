@@ -10,6 +10,7 @@ $l_day = mktime(0, 0, 0);
 require_once 'config.php';
 require_once 'inc/radiator.php';
 require_once 'inc/cometblue.php';
+require_once 'inc/bridge.php';
 
 session_start();
 
@@ -53,6 +54,20 @@ if (isset($_REQUEST['changestate']) && ! (nocni_rezim() && ! empty($_REQUEST['ne
 
 // Okamzite zpracovani: fastfile prerusi cekani daemonu a ten hned projde cely ridici cyklus.
 // Po dokonceni cyklu daemon fastfile smaze - na to se ceka (nejdele 20 s), pak se stranka nacte znovu.
+// Sesbirani dat: MQTT "now" - bridge klienti hned nactou data z hlavic, dorazi postupne.
+// Primo z GUI; kdyz PHP webu nema rozsireni mosquitto nebo bridge.json, posle ho daemon
+// (uvidi nowfile, publikuje "now" a soubor smaze - ceka se jen na prevzeti, nejdele 5 s).
+if (isset($_REQUEST['sesbirat'])) {
+    if (! bridge_publish_once('now', '')) {
+        touch(nowfile);
+        for ($l_i = 0; $l_i < 5 && file_exists(nowfile); $l_i ++) {
+            sleep(1);
+        }
+    }
+    header('Location: heating.php');
+    exit();
+}
+
 if (isset($_REQUEST['zpracovat'])) {
     touch(fastfile);
     for ($l_i = 0; $l_i < 20 && file_exists(fastfile); $l_i ++) {
@@ -187,7 +202,8 @@ foreach ($GLOBALS['heating']['radiators'] as $l_idx => $l_radiator) {
 echo date(FORMAT_DATETIME), " => ", $GLOBALS['heating']['next'];
 ?>
 &nbsp;<a href="heating.php">Obnovit</a>
-&nbsp;<a href="?zpracovat" title="Spustit hned ridici cyklus (cekani az 20 s)">Zpracovat</a>
+&nbsp;<a href="?zpracovat" title="Spustit hned řídicí cyklus (čekání až 20 s)">Zpracovat</a>
+&nbsp;<a href="?sesbirat" title="Hned načíst data ze všech hlavic (MQTT now)">Sesbírat data</a>
 	</div>
 </body>
 </html>
