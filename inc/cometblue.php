@@ -402,6 +402,7 @@ function cometblue_receiveconf ( $a_mac, $a_pin, $a_dovolena = null ) {
 	$l_radiator [ 'window_detect' ] = array('sensivity' => ($l_teploty [ 5 ]), 'timer' => ($l_teploty [ 6 ]));
 
 // Info
+	$l_radiator [ 'manual' ] = ( bool ) (($l_output[ CHARACTERISTIC_SETTINGS[ 0 ] ][ 0 ] ?? 0) & 0x01);
 	$l_radiator [ 'battery' ] = $l_output[ CHARACTERISTIC_BATTERY[ 0 ] ][ 0 ];
 	// Hlavice sama hlasi slabou baterii: lowBattery = bit 11 stavu = 2. bajt, bit 3
 	$l_radiator [ 'lowbattery' ] = ( bool ) (($l_output[ CHARACTERISTIC_SETTINGS[ 0 ] ][ 1 ] ?? 0) & 0x08);
@@ -449,7 +450,10 @@ function cometblue_sendconf ( $a_radiator, $a_pin ) {
 		// Musi byt PRED zapisem teplot: prepnutim do AUTO si hlavice vezme pozadovanou teplotu z programu
 		// a prepsala by rucne nastavenou 'required' (napr. plamen v GUI = denni teplota).
 		$l_output [] = [CHARACTERISTIC_SETTINGS[ 0 ], [($l_settings[0] | 0x1), $l_settings[ 1 ], $l_settings[ 2 ]]];
-		$l_output [] = [CHARACTERISTIC_SETTINGS[ 0 ], [($l_settings[0] & 0xfe), $l_settings[ 1 ], $l_settings[ 2 ]]];
+		// Pri centralnim nocnim rezimu zustane hlavice v MANUAL a drzi 'required'.
+		if ( empty ( $a_radiator [ 'manual' ] ) ) {
+			$l_output [] = [CHARACTERISTIC_SETTINGS[ 0 ], [($l_settings[0] & 0xfe), $l_settings[ 1 ], $l_settings[ 2 ]]];
+		}
 
 		// Teploty - pozadovana plati do dalsiho prepinaciho bodu programu
 		$l_offset = ($a_radiator [ 'offset' ] < 0) ? (256 + 2 * $a_radiator [ 'offset' ]) : (2 * $a_radiator [ 'offset' ]);

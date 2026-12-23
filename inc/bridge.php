@@ -72,6 +72,10 @@ function bridgemaster_message ( $message ) {
 
 			if ( $l_radiator ['conf'] != 'modified' ) {
 				$l_radiator ['required'] = $l_config ['required'];
+				// Hlavice prectena jeste pred prepnutim do nocniho rezimu nesmi spustit topeni
+				if ( nocni_rezim () ) {
+					$l_radiator ['required'] = min ( $l_radiator ['required'], radiator_effective ( $l_radiator ) ['required'] );
+				}
 				$l_radiator ['lastdata'] = $l_config ['lastdata'];
 				$l_radiator ['conf'] = $l_config ['conf'];
 			}

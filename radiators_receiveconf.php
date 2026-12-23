@@ -7,6 +7,13 @@ require_once 'inc/cometblue.php';
 
 radiators_load ();
 
+// V hlavicich je docasne denni teplota = nocni, prepsala by ulozene nastaveni
+if ( nocni_rezim () ) {
+	semup ();
+	fprintf ( STDERR, "Je zapnuty centralni nocni rezim, nejdriv ho vypnete." . PHP_EOL );
+	exit ( 1 );
+}
+
 foreach ( $GLOBALS ['heating'] ['radiators'] as $l_idx => $l_radiator ) {
 	
 	echo $l_radiator ['mac'], '=', $l_radiator ['name'], "...";

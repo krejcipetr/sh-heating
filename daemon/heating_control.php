@@ -79,8 +79,10 @@ while ( true ) {
 					continue;
 				}
 
-				// Do hlavice jde nastaveni vcetne pripadneho aktivniho profilu
-				bridge_publish('radiator_reconfigure/' . $l_radiator ['name'], radiator_effective ( $l_radiator ));
+				// Do hlavice jde nastaveni vcetne pripadneho aktivniho profilu a nocniho rezimu
+				$l_effective = radiator_effective ( $l_radiator );
+				$l_radiator ['required'] = $l_effective ['required'];
+				bridge_publish('radiator_reconfigure/' . $l_radiator ['name'], $l_effective);
 				printf ( "Sent new configuration [%s]".PHP_EOL, $l_radiator ['name'] );
 
 				$l_radiator ['conf'] = 'saved';

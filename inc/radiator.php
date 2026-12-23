@@ -336,7 +336,62 @@ function radiator_effective ( $a_radiator, $a_time = null ) {
 			}
 		}
 	}
+	// Rezim hlavice: MANUAL jen pri centralnim nocnim rezimu, jinak AUTO
+	$a_radiator[ 'manual' ] = nocni_rezim ();
+	return $a_radiator[ 'manual' ] ? radiator_nocni ( $a_radiator, $a_time ) : $a_radiator;
+}
+
+/*
+ * CENTRALNI NOCNI REZIM
+ * Spolecny prepinac $GLOBALS['heating']['nocni'] - vsechny radiatory topi nejvyse na svou nocni teplotu, dokud se nevypne.
+ * Ulozene nastaveni radiatoru se nemeni, rezim se jen prekryje pri odesilani do hlavice (radiator_effective).
+ */
+
+/**
+ * Je zapnuty centralni nocni rezim?
+ *
+ * @return boolean
+ */
+function nocni_rezim () {
+	return ! empty ( $GLOBALS[ 'heating' ][ 'nocni' ] );
+}
+
+/**
+ * Prekryje nastaveni nocnim rezimem. Hlavice je v MANUAL a drzi 'required'; denni teplota = nocni je pojistka,
+ * kdyby ji nekdo prepnul zpet na AUTO, a zaroven se podle ni pozna neprovedeny navrat do bezneho rezimu.
+ * Dovolena s nizsi teplotou plati dal, vyssi se snizi na nocni.
+ *
+ * @param array $a_radiator
+ * @param integer|null $a_time
+ * @return array
+ */
+function radiator_nocni ( $a_radiator, $a_time = null ) {
+	$a_radiator[ 'comfort' ] = $a_radiator[ 'night' ];
+	if ( is_array ( $a_radiator[ 'dovolena' ] ?? null ) ) {
+		$a_radiator[ 'dovolena' ][ 'temp' ] = min ( floatval ( $a_radiator[ 'dovolena' ][ 'temp' ] ), floatval ( $a_radiator[ 'night' ] ) );
+	}
+	$a_radiator[ 'required' ] = radiator_required_by_schedule ( $a_radiator, $a_time );
 	return $a_radiator;
+}
+
+/**
+ * Zapne/vypne centralni nocni rezim a oznaci vsechny radiatory k nahrani do hlavic.
+ * Po vypnuti se pozadovana teplota vrati podle dovolene nebo tydenniho programu.
+ *
+ * @param boolean $a_zapnout
+ * @return boolean true, pokud se rezim zmenil
+ */
+function nocni_rezim_set ( $a_zapnout ) {
+	if ( nocni_rezim () === $a_zapnout ) {
+		return false;
+	}
+	$GLOBALS[ 'heating' ][ 'nocni' ] = $a_zapnout;
+	foreach ( array_keys ( $GLOBALS[ 'heating' ][ 'radiators' ] ) as $l_idx ) {
+		$l_radiator = $GLOBALS[ 'heating' ][ 'radiators' ][ $l_idx ];
+		$GLOBALS[ 'heating' ][ 'radiators' ][ $l_idx ][ 'required' ] = radiator_required_by_schedule ( radiator_effective ( $l_radiator ) );
+		$GLOBALS[ 'heating' ][ 'radiators' ][ $l_idx ][ 'conf' ] = 'modified';
+	}
+	return true;
 }
 
 /**

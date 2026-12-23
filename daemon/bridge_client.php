@@ -81,6 +81,14 @@ while ( !$GLOBALS [ 'stop' ] ) {
 			}
 		}
 
+		// Centralni nocni rezim: hlavice musi byt v MANUAL a drzet nocni teplotu (behem dovolene pripadne nizsi).
+		// Zacatek a konec dovolene v MANUAL hlida tato kontrola, ne hlavice.
+		if ( ! empty ( $l_radiator [ 'manual' ] )
+				&& ( ! $l_radiator_now [ 'manual' ] || $l_radiator_now [ 'required' ] != radiator_required_by_schedule ( $l_radiator ) ) ) {
+			echo "BAD value:", 'manual/required', PHP_EOL;
+			$l_bad = true;
+		}
+
 		// Stav baterie plati vzdy, i kdyz se hlavice bude opravovat
 		$l_radiator [ 'battery' ] = $l_radiator_now [ 'battery' ];
 		$l_radiator [ 'lowbattery' ] = $l_radiator_now [ 'lowbattery' ];

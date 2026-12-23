@@ -375,6 +375,9 @@ else {
 	echo " žádné";
 }
 echo "</div>";
+if ( nocni_rezim () ) {
+	echo '<div class="queue">Zapnutý noční režim – změny denní teploty a programu se projeví až po jeho vypnutí.</div>';
+}
 if ( $l_chyba !== '' ) {
 	echo '<div class="queue" style="color:red;">', htmlspecialchars ( $l_chyba ), '</div>';
 }

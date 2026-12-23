@@ -15,7 +15,21 @@ session_start();
 
 radiators_load();
 
-if (isset($_REQUEST['changestate'])) {
+// Centralni nocni rezim pro vsechny radiatory
+if (isset($_POST['nocni'])) {
+    if (nocni_rezim_set($_POST['nocni'] === '1')) {
+        radiators_save();
+        touch(fastfile);
+    } else {
+        semup();
+    }
+    // Presmerovani, aby obnoveni stranky neprepnulo rezim znovu
+    header('Location: heating.php');
+    exit();
+}
+
+// V nocnim rezimu nelze jednotlivy radiator zapnout
+if (isset($_REQUEST['changestate']) && ! (nocni_rezim() && ! empty($_REQUEST['newstate']))) {
     $l_radiator = & $GLOBALS['heating']['radiators'][$_REQUEST['changestate']];
     // Zhasnuty plamen = zapnout (denni teplota), horici = vypnout (nocni)
     $l_radiator['control']['direction'] = ! empty($_REQUEST['newstate']) ? 1 : 0;
@@ -70,6 +84,10 @@ echo strtotime($GLOBALS['heating']['next']) - time() + 10;
 
 </head>
 <body class="heatinginfo">
+<form action="heating.php" method="post" class="nocni<?php echo nocni_rezim() ? ' zapnuto' : '';?>">
+	<span>Noční režim: <b><?php echo nocni_rezim() ? 'ZAPNUTÝ' : 'vypnutý';?></b></span>
+	<button type="submit" name="nocni" value="<?php echo nocni_rezim() ? 0 : 1;?>"><?php echo nocni_rezim() ? 'Vypnout – zpět na program' : 'Zapnout pro všechny radiátory';?></button>
+</form>
 <?php
 // KOTEL
 foreach ($GLOBALS['heating']['sources'] as $l_idx => $l_source) {
