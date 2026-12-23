@@ -4,8 +4,8 @@
  * @return integer
  */
 function semget () {
-	! file_exists ( '/tmp/heating' ) && touch ( "/tmp/heating" ) && chmod ( '/tmp/heating', 0777 );
-	$l_id = ftok ( "/tmp/heating", "P" );
+	! file_exists ( semfile ) && touch ( semfile ) && chmod ( semfile, 0666 );
+	$l_id = ftok ( semfile, "P" );
 	return sem_get ( $l_id, 1 );
 }
 

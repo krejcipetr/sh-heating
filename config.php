@@ -9,7 +9,6 @@ define("HEATING_TIMEOUT", 15 * 60);
 // do FLAME_LIMIT; zapnuto po FLAME_LIMIT => na FLAME_LATE sekund
 define("FLAME_LIMIT", "21:00");
 define("FLAME_LATE", 60 * 60);
-define("fastfile", "/tmp/heatingfast");
 define("delaydisplay", 2);
 
 date_default_timezone_set("Europe/Prague");
@@ -26,3 +25,9 @@ define("FORMAT_DOVOLENA", "d.m.Y H");
 
 $GLOBALS['logs'] = realpath(dirname(__FILE__)) . "/state/";
 
+// Soubory sdilene GUI a daemonem patri do state/, ne do /tmp: php-fpm a httpd maji PrivateTmp=yes,
+// takze web by je zapsal do sveho soukromeho /tmp, ktery daemon nevidi.
+// fastfile - GUI jim prerusi cekani daemonu (okamzite zpracovani)
+define("fastfile", $GLOBALS['logs'] . "heatingfast");
+// Soubor, ze ktereho se pocita klic semaforu (ftok) - musi to byt stejny soubor pro GUI i daemon
+define("semfile", $GLOBALS['logs'] . "heating.sem");
