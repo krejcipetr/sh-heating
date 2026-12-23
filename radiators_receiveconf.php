@@ -10,7 +10,7 @@ radiators_load ();
 foreach ( $GLOBALS ['heating'] ['radiators'] as $l_idx => $l_radiator ) {
 	
 	echo $l_radiator ['mac'], '=', $l_radiator ['name'], "...";
-	$l_radiator_now = cometblue_receiveconf ( $l_radiator ['mac'], PIN );
+	$l_radiator_now = cometblue_receiveconf ( $l_radiator ['mac'], PIN, $l_radiator ['dovolena'] ?? null );
 	if ( $l_radiator_now == false ) {
 		echo "Error", PHP_EOL;
 		continue;

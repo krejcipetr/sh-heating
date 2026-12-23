@@ -7,6 +7,21 @@ require_once 'sem.php';
  * @param array $a_radiator
  * @return string
  */
+function radiator_lowbattery ( $a_radiator ) {
+	// Priznak primo z hlavice
+	if ( ! empty ( $a_radiator [ 'lowbattery' ] ) ) {
+		return true;
+	}
+	// Procenta 0-100; 255 = hlavice stav nezna
+	$l_battery = $a_radiator [ 'battery' ] ?? null;
+	return is_numeric ( $l_battery ) && $l_battery <= 100 && $l_battery < BATTERY_LIMIT;
+}
+
+/**
+ *
+ * @param array $a_radiator
+ * @return string
+ */
 function control_info_radiator ( $a_radiator ) {
 	$l_day = mktime ( 0, 0, 0 );
 	$l_cas = ($a_radiator [ 'control' ] [ 'runningfrom' ]) ? ((time () - strtotime ( $a_radiator [ 'control' ] [ 'runningfrom' ] )) / 60) : 0;
@@ -15,7 +30,8 @@ function control_info_radiator ( $a_radiator ) {
 			"Current temp: %.1f" . PHP_EOL, $a_radiator [ 'current' ] )) . sprintf ( "Required temp: %.1f" . PHP_EOL, $a_radiator [ 'required' ] ) . sprintf ( "Direction: %d" . PHP_EOL, $a_radiator [ 'control' ] [ 'direction' ] ) . sprintf (
 			"Heating: %d" . PHP_EOL, $a_radiator [ 'control' ] [ 'heating' ] ) . sprintf ( "State: %s" . PHP_EOL, $a_radiator [ 'control' ] [ 'state' ] ) . sprintf ( "Today: %.1f hours" . PHP_EOL,
 			floatval ( ($a_radiator [ 'statistic' ] [ 'day' ] [ $l_day ] + $l_cas) / 60 ) ) . sprintf ( "Summary: %.1f hours" . PHP_EOL, floatval ( ($a_radiator [ 'statistic' ] [ 'summary' ] + $l_cas) / 60 ) ) . sprintf ( "Running from: %s" . PHP_EOL,
-			$a_radiator [ 'control' ] [ 'runningfrom' ] ) . sprintf ( "Time: %.1f min" . PHP_EOL, floatval ( $l_cas ) );
+			$a_radiator [ 'control' ] [ 'runningfrom' ] ) . sprintf ( "Time: %.1f min" . PHP_EOL, floatval ( $l_cas ) ) .
+			sprintf ( "Battery: %s %%%s" . PHP_EOL, $a_radiator [ 'battery' ] ?? '?', radiator_lowbattery ( $a_radiator ) ? ' LOW' : '' );
 }
 
 /**

@@ -55,10 +55,14 @@ while ( true ) {
 	// cekam na dalsi cyklus - bud vypsi doba, nebo se objevi soubor fastfile
 	printf ( "Processing MQTT to %s" . PHP_EOL, $GLOBALS ['heating'] ['next'] );
 	file_exists ( fastfile ) && unlink ( fastfile );
-	while ( time () < $l_next && ! file_exists ( fastfile ) ) {
+	while ( true ) {
 		$GLOBALS ['bridge'] ['client']->loop ();
 
-		if ( time () > $l_savinigtime ) {
+		// Zmena z GUI (fastfile) se do hlavic posila hned, jinak kazdych RECONFIGUREINTERVAL sekund.
+		// Pozor: podminka nesmi byt jen v hlavicce smycky - pri INTERVAL 1 min (testing) by konec cyklu
+		// nastal driv nez RECONFIGUREINTERVAL a nastaveni by se neodeslalo nikdy.
+		$l_rychle = file_exists ( fastfile );
+		if ( $l_rychle || time () >= $l_savinigtime ) {
 			radiators_load ();
 
 			// Test, zda-li se maji aktualizovat nastaveni v hlavicich
@@ -85,6 +89,10 @@ while ( true ) {
 			radiators_save ();
 
 			$l_savinigtime = time () + RECONFIGUREINTERVAL;
+		}
+
+		if ( $l_rychle || time () >= $l_next ) {
+			break;
 		}
 
 		sleep ( 1 );
@@ -187,8 +195,8 @@ while ( true ) {
 		$l_radiator ['requiredprevious'] = $l_radiator ['required'];
 		$l_radiator ['previous'] = $l_radiator ['current'];
 
-		if ( $l_radiator ['battery'] < BATTERY_LIMIT ) {
-			$l_lowbattery [] = $l_radiator ['mac'] . "-" . $l_radiator ['name'] . "-" . $l_radiator ['battery'];
+		if ( radiator_lowbattery ( $l_radiator ) ) {
+			$l_lowbattery [] = $l_radiator ['mac'] . "-" . $l_radiator ['name'] . "-" . ($l_radiator ['battery'] ?? '?') . '%';
 		}
 	}
 

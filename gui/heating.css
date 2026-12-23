@@ -165,6 +165,12 @@ input {
 	padding: 10px 0px 10px 0px;
 }
 /* Aktivni profil radiatoru */
+.heatinginfo>.radiator>.baterie {
+	color: #c00000;
+	font-weight: bold;
+	font-size: smaller;
+}
+
 .heatinginfo>.radiator>.profil {
 	font-size: smaller;
 	font-style: italic;

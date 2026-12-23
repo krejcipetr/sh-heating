@@ -64,6 +64,11 @@ function bridgemaster_message ( $message ) {
 			}
 
 			$l_radiator ['current'] = $l_config ['current'];
+			// Baterie nezavisi na rozpracovane konfiguraci
+			if ( isset ( $l_config ['battery'] ) ) {
+				$l_radiator ['battery'] = $l_config ['battery'];
+			}
+			$l_radiator ['lowbattery'] = ! empty ( $l_config ['lowbattery'] );
 
 			if ( $l_radiator ['conf'] != 'modified' ) {
 				$l_radiator ['required'] = $l_config ['required'];

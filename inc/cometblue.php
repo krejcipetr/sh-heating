@@ -53,7 +53,8 @@ function day_decode ( $l_casy ) {
 	$l_intervaly = array();
 
 	foreach ( array(0, 2, 4, 6) as $l_idxstart ) {
-		if ( !$l_casy [ $l_idxstart ] ) {
+		// Zacatek 0 = nevyuzity interval, nad 144 (24:00) neni platny cas (255 = nenastaveno)
+		if ( !$l_casy [ $l_idxstart ] || $l_casy [ $l_idxstart ] > 144 || $l_casy [ $l_idxstart + 1 ] > 144 ) {
 			continue;
 		}
 
@@ -84,13 +85,24 @@ function day_decode ( $l_casy ) {
 /**
  * Dekoduje dovolenou
  *
- * @param string $a_definition
+ * @param array $l_casti
+ * @param array|null $a_nastavena dovolena ulozena u radiatoru - doplni hodinu zacatku, kterou hlavice behem dovolene nevraci
  * @return NULL|array
  */
-function dovolena_decode ( $l_casti ) {
+function dovolena_decode ( $l_casti, $a_nastavena = null ) {
 
-	if ( empty ( $l_casti ) || $l_casti [ 2 ] == 0 ) {
+	// Hodina konce 128 a vic = neaktivni (nenastavena nebo skoncena) dovolena
+	if ( empty ( $l_casti ) || $l_casti [ 2 ] == 0 || $l_casti [ 4 ] >= 128 ) {
 		return null;
+	}
+
+	// Hodina zacatku 128 = dovolena prave bezi, skutecna hodina uz v hlavici neni
+	if ( $l_casti [ 0 ] >= 128 ) {
+		$l_casti [ 0 ] = 0;
+		$l_from = is_array ( $a_nastavena ) ? dovolena_time ( $a_nastavena [ 'from' ] ?? '' ) : false;
+		if ( $l_from !== false && date ( "j.n.y", $l_from ) == sprintf ( "%d.%d.%02d", $l_casti [ 1 ], $l_casti [ 2 ], $l_casti [ 3 ] ) ) {
+			$l_casti [ 0 ] = intval ( date ( "G", $l_from ) );
+		}
 	}
 
 	// bajty: hodina, den, mesic, rok (2 cislice) - od, to same do, teplota * 2
@@ -106,25 +118,28 @@ function dovolena_decode ( $l_casti ) {
  * @return string
  */
 function day_encode ( $a_definition ) {
+	// 4 intervaly po dvou bajtech (zacatek, konec) v desetiminutovych krocich (hodina*6 + minuty/10).
+	// Nevyuzity interval hlavice znaci 0xFF 0xFF (stejne ho i vraci) - nulami by vznikl neplatny interval.
+	$l_intervaly = array_fill ( 0, 8, 0xFF );
+
 	$l_idxstart = 0;
+	foreach ( ( array ) $a_definition as $l_def ) {
+		if ( $l_idxstart >= 8 ) {
+			break;
+		}
+		// Prazdny radek z GUI
+		if ( ( string ) ($l_def [ 'from' ] ?? '') === '' || ( string ) ($l_def [ 'to' ] ?? '') === '' ) {
+			continue;
+		}
 
-	$l_intervaly = array_fill ( 0, 8, "00" );
-
-	foreach ( $a_definition as $l_def ) {
 		$l_od = explode ( ":", $l_def [ 'from' ] );
-		if ( $l_od [ 0 ] ) {
-			$l_od = $l_od [ 0 ] * 6 + $l_od [ 1 ] / 10;
-		}
-		else {
-			$l_od = 0;
-		}
-
 		$l_do = explode ( ":", $l_def [ 'to' ] );
-		if ( $l_do [ 0 ] ) {
-			$l_do = $l_do [ 0 ] * 6 + $l_do [ 1 ] / 10;
-		}
-		else {
-			$l_do = 0;
+		$l_od = intval ( $l_od [ 0 ] ) * 6 + intdiv ( intval ( $l_od [ 1 ] ?? 0 ), 10 );
+		$l_do = intval ( $l_do [ 0 ] ) * 6 + intdiv ( intval ( $l_do [ 1 ] ?? 0 ), 10 );
+
+		// Zacatek 0 hlavice bere jako nevyuzity interval (GUI posouva 00:00 na 00:10), konec max 24:00
+		if ( $l_od < 1 || $l_do > 144 || $l_od >= $l_do ) {
+			continue;
 		}
 
 		$l_intervaly [ $l_idxstart++ ] = $l_od;
@@ -167,7 +182,7 @@ function dovolena_encode ( $a_definition ) {
 function cometblue_open ( $a_mac, $a_pin, $a_max_retries = 3, $a_pins = 1 ) {
 	/* Nacteni ze zažízení */
 	ini_set ( "expect.timeout", 30 );
-	ini_set ( "expect.loguser", testing ? 1 : 0 );
+	ini_set ( "expect.loguser", 1  );
 
 	$l_retry = $a_max_retries;
 	while ( true ) {
@@ -316,9 +331,10 @@ function cometblue_writevalue ( $stream, $l_btdefs, $l_outputdef ) {
  *
  * @param string $a_mac
  * @param string $a_pin
+ * @param array|null $a_dovolena dovolena ulozena u radiatoru, viz dovolena_decode
  * @return boolean|array
  */
-function cometblue_receiveconf ( $a_mac, $a_pin ) {
+function cometblue_receiveconf ( $a_mac, $a_pin, $a_dovolena = null ) {
 	$stream = null;
 	try {
 
@@ -370,7 +386,7 @@ function cometblue_receiveconf ( $a_mac, $a_pin ) {
 	$l_radiator [ 'nedele' ] = day_decode ( $l_output [ CHARACTERISTIC_SUNDAY[ 0 ] ] );
 
 // Dovolena
-	$l_radiator [ 'dovolena' ] = dovolena_decode ( $l_output[ CHARACTERISTIC_HOLIDAY_1[ 0 ] ] );
+	$l_radiator [ 'dovolena' ] = dovolena_decode ( $l_output[ CHARACTERISTIC_HOLIDAY_1[ 0 ] ], $a_dovolena );
 
 // Teploty
 	$l_teploty = $l_output [ CHARACTERISTIC_TEMPERATURE[ 0 ] ];
@@ -387,6 +403,8 @@ function cometblue_receiveconf ( $a_mac, $a_pin ) {
 
 // Info
 	$l_radiator [ 'battery' ] = $l_output[ CHARACTERISTIC_BATTERY[ 0 ] ][ 0 ];
+	// Hlavice sama hlasi slabou baterii: lowBattery = bit 11 stavu = 2. bajt, bit 3
+	$l_radiator [ 'lowbattery' ] = ( bool ) (($l_output[ CHARACTERISTIC_SETTINGS[ 0 ] ][ 1 ] ?? 0) & 0x08);
 	$l_radiator [ 'lastdata' ] = serialize ( $l_output );
 
 	return $l_radiator;
@@ -427,14 +445,16 @@ function cometblue_sendconf ( $a_radiator, $a_pin ) {
 		// Dolelena
 		$l_output[] = [CHARACTERISTIC_HOLIDAY_1[ 0 ], dovolena_encode ( $a_radiator [ 'dovolena' ] )];
 
-		// Teploty
+		// AUTO MODE ->MANUAL->AUTO - hlavice prepocita novy program.
+		// Musi byt PRED zapisem teplot: prepnutim do AUTO si hlavice vezme pozadovanou teplotu z programu
+		// a prepsala by rucne nastavenou 'required' (napr. plamen v GUI = denni teplota).
+		$l_output [] = [CHARACTERISTIC_SETTINGS[ 0 ], [($l_settings[0] | 0x1), $l_settings[ 1 ], $l_settings[ 2 ]]];
+		$l_output [] = [CHARACTERISTIC_SETTINGS[ 0 ], [($l_settings[0] & 0xfe), $l_settings[ 1 ], $l_settings[ 2 ]]];
+
+		// Teploty - pozadovana plati do dalsiho prepinaciho bodu programu
 		$l_offset = ($a_radiator [ 'offset' ] < 0) ? (256 + 2 * $a_radiator [ 'offset' ]) : (2 * $a_radiator [ 'offset' ]);
 		$l_output [] = [CHARACTERISTIC_TEMPERATURE[ 0 ], [UNCHANGED_VALUE, $a_radiator [ 'required' ] * 2, $a_radiator [ 'night' ] * 2, $a_radiator [ 'comfort' ] * 2,
 		                                                  $l_offset, $a_radiator [ 'window_detect' ] [ 'sensivity' ], $a_radiator [ 'window_detect' ] [ 'timer' ]]];
-
-		// AUTO MODE ->MANUAL->AUTO
-		$l_output [] = [CHARACTERISTIC_SETTINGS[ 0 ], [($l_settings[0] | 0x1), $l_settings[ 1 ], $l_settings[ 2 ]]];
-		$l_output [] = [CHARACTERISTIC_SETTINGS[ 0 ], [($l_settings[0] & 0xfe), $l_settings[ 1 ], $l_settings[ 2 ]]];
 
 		// Vlastni zapsani do zarizeni
 		foreach ( $l_output as $l_outdef ) {

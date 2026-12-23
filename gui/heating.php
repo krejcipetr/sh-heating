@@ -129,6 +129,9 @@ foreach ($GLOBALS['heating']['radiators'] as $l_idx => $l_radiator) {
 			src="<?php echo ($l_radiator['control']["heating"])?'heating.png':'noheating.png';?>"
 			title="topeni" onclick="document.location.href='?changestate=<?php echo $l_idx;?>&newstate=<?php echo (! $l_radiator['control']['heating'])?1:0;?>';">
 		<span class="aktualni"><?php printf("%.1f",$l_radiator["current"]);?></span>
+<?php if ( radiator_lowbattery($l_radiator) ) { ?>
+		<div class="baterie" title="Slabá baterie v hlavici">&#x1FAAB; vyměnit baterie<?php echo (is_numeric($l_radiator['battery'] ?? null) && $l_radiator['battery'] <= 100) ? ' (' . intval($l_radiator['battery']) . '&nbsp;%)' : '';?></div>
+<?php } ?>
 
 <?php if ( $_SESSION['viewmode']['radiator'][$l_idx]) {
 			$l_day = mktime(0,0,0);

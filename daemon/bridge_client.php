@@ -58,7 +58,7 @@ while ( !$GLOBALS [ 'stop' ] ) {
 		echo $l_radiator [ 'mac' ], '=', $l_radiator [ 'name' ], "...";
 
 		unset ( $l_radiator_now );
-		$l_radiator_now = cometblue_receiveconf ( $l_radiator [ 'mac' ], PIN );
+		$l_radiator_now = cometblue_receiveconf ( $l_radiator [ 'mac' ], PIN, $l_radiator [ 'dovolena' ] ?? null );
 		if ( $l_radiator_now === false ) {
 			echo "Error", PHP_EOL;
 			continue;
@@ -80,6 +80,11 @@ while ( !$GLOBALS [ 'stop' ] ) {
 				$l_bad = true;
 			}
 		}
+
+		// Stav baterie plati vzdy, i kdyz se hlavice bude opravovat
+		$l_radiator [ 'battery' ] = $l_radiator_now [ 'battery' ];
+		$l_radiator [ 'lowbattery' ] = $l_radiator_now [ 'lowbattery' ];
+		printf ( "Battery %s %%%s" . PHP_EOL, $l_radiator [ 'battery' ], radiator_lowbattery ( $l_radiator ) ? ' - LOW BATTERY' : '' );
 
 		// Prevezmi hodnoty pouze pokud to bylo nastaveni planovace korektni, jinak oprav
 		if ( !$l_bad ) {
