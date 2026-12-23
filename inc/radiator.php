@@ -38,9 +38,21 @@ function radiator_required_target ( $a_radiator ) {
 }
 
 /**
+ * Posledni pozadovana teplota odeslana do hlavice (required_sended), kdyz neni znama, tak potvrzena hlavici.
+ *
+ * @param array $a_radiator
+ * @return float
+ */
+function radiator_required_sended ( $a_radiator ) {
+	return floatval ( $a_radiator[ 'required_sended' ] ?? $a_radiator[ 'required' ] ?? 0 );
+}
+
+/**
  * Pozadavek na zmenu pozadovane teploty (GUI, nocni rezim). Ulozi se do 'required_new' a radiator
  * se oznaci k nahrani do hlavice. Regulator dal pracuje s 'required' potvrzenym hlavici; do nej (vcetne smeru
  * vytapeni) se hodnota dostane az ze cteni hlavice (radiator_actual).
+ * Zda se ma posilat, rozhoduje posledni odeslana teplota (required_sended), ne potvrzena - hlavice muze mit
+ * odeslanou zmenu, kterou jeste nepotvrdila (nebo master cekajici zmenu uz zahodil).
  *
  * @param array $a_radiator
  * @param float $a_required
@@ -48,7 +60,7 @@ function radiator_required_target ( $a_radiator ) {
  */
 function radiator_required_request ( &$a_radiator, $a_required ) {
 	$l_nova = floatval ( $a_required );
-	if ( $l_nova == radiator_required_target ( $a_radiator ) ) {
+	if ( $l_nova == radiator_required_target ( $a_radiator ) && $l_nova == radiator_required_sended ( $a_radiator ) ) {
 		return false;
 	}
 	// Navrat na hodnotu, kterou hlavice uz ma = zadna cekajici zmena

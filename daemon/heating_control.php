@@ -97,7 +97,9 @@ while ( true ) {
 				$l_effective = $l_radiator;
 				$l_effective ['required'] = radiator_required_target ( $l_radiator );
 				$l_effective = radiator_effective ( $l_effective );
-				unset ( $l_effective ['required_new'], $l_effective ['required_sent'] );
+				unset ( $l_effective ['required_new'], $l_effective ['required_sent'], $l_effective ['required_sended'] );
+				// Posledni teplota odeslana do hlavice - podle ni se rozhoduje o dalsim odeslani (radiator_required_request)
+				$l_radiator ['required_sended'] = $l_effective ['required'];
 				if ( isset ( $l_radiator ['required_new'] ) ) {
 					// Nocni rezim muze pozadavek snizit - ceka se na to, co opravdu odeslo
 					$l_radiator ['required_new'] = $l_effective ['required'];

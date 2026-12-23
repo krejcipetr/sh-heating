@@ -361,7 +361,7 @@ function teploty_required_info ( $a_radiator ) {
 	$l_hodnoty = array (
 		array ('V hlavici', $a_radiator ['required'] ?? '', 'Teplota potvrzená hlavicí – podle ní pracuje regulátor (required)'),
 		array ('Čeká', $a_radiator ['required_new'] ?? '', 'Změna, která čeká na odeslání nebo potvrzení hlavicí (required_new)'),
-		array ('Odesláno', is_numeric ( $l_sent ) ? date ( 'H:i:s', ( int ) $l_sent ) : '', 'Kdy daemon změnu odeslal do hlavice' . (is_numeric ( $l_sent ) ? ' – ' . date ( FORMAT_DATETIME, ( int ) $l_sent ) : '') . ' (required_sent)'),
+		array ('Odesláno', $a_radiator ['required_sended'] ?? '', 'Poslední teplota odeslaná daemonem do hlavice (required_sended)' . (is_numeric ( $l_sent ) ? ' – čekající změna odeslána ' . date ( FORMAT_DATETIME, ( int ) $l_sent ) : '')),
 		array ('Předchozí', $a_radiator ['requiredprevious'] ?? '', 'Požadovaná teplota v minulém cyklu regulátoru (requiredprevious)'),
 	);
 	foreach ( $l_hodnoty as $l_hodnota ) {

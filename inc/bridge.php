@@ -86,6 +86,14 @@ function bridgemaster_message ( $message ) {
 				radiator_required_set ( $l_radiator, $l_required );
 			}
 
+			// Posledni odeslana teplota uz neplati, kdyz hlavice bez cekajici zmeny a bez opravy hlasi jinou
+			// (v AUTO prepnul program, rucni zmena na hlavici) - dal se porovnava s potvrzenou.
+			if ( ! $l_oprava && ! isset ( $l_radiator ['required_new'] ) && isset ( $l_radiator ['required_sended'] )
+					&& floatval ( $l_config ['required'] ) != floatval ( $l_radiator ['required_sended'] ) ) {
+				fprintf ( STDOUT, "MQTT: Radiator [%s] has required %s, last sent %s no longer valid" . PHP_EOL, $l_casti [1], $l_config ['required'], $l_radiator ['required_sended'] );
+				$l_radiator ['required_sended'] = null;
+			}
+
 			// Cekajici zmena z GUI: hlavice ji potvrdila, nebo ji ani minutu po odeslani nema (program mezitim prepnul).
 			// Behem opravy bridgem se nezahazuje.
 			if ( isset ( $l_radiator ['required_new'] ) && ! $l_oprava ) {
