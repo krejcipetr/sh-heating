@@ -167,20 +167,6 @@ function bridgeclient_message ( $message ) {
 				array_walk ( $l_config ['radiators'], 'radiator_clean' );
 
 				$GLOBALS ['heating'] ['radiators'] =  $l_config ['radiators'];
-				$GLOBALS ['heating'] ['sources'] = $l_config ['sources'];
-
-				foreach ( array_keys ( $GLOBALS ['heating'] ['sources'] ) as $l_idx ) {
-					unset ( $l_source );
-					$l_source = &$GLOBALS ['heating'] ['sources'] [$l_idx];
-
-					$GLOBALS ['bridge'] ['client']->subscribe ( 'source_set/' . $l_source ['name'], 1 );
-
-					fprintf ( STDOUT, "Initialize source [%s]" . PHP_EOL, $l_source ['name'] );
-					source_init ( $l_source );
-					$l_state = source_getstate ( $l_source );
-					bridge_publish ( 'source_actual/' . $l_source ['name'], $l_state );
-				}
-
 				foreach ( array_keys ( $GLOBALS ['heating'] ['radiators'] ) as $l_idx ) {
 					unset ( $l_radiator );
 					$l_radiator = &$GLOBALS ['heating'] ['radiators'] [$l_idx];
@@ -214,25 +200,6 @@ function bridgeclient_message ( $message ) {
 				echo "OK", PHP_EOL;
 				$l_radiator ['conf'] = 'saved';
 
-				break;
-
-			case 'source_set' :
-				fprintf ( STDOUT, "MQTT: Set source [%s] to %s" . PHP_EOL, $l_casti [1], $l_config );
-				$l_source = &source_getbyname ( $l_casti [1] );
-				if ( $l_source === false ) {
-					fprintf ( STDERR, "Nenasel se source" . PHP_EOL );
-					return;
-				}
-
-				$l_source ['state'] = ( bool ) $l_config;
-
-				// Spusteni/ vypnuti kotle
-				if ( $l_source ['state'] ) {
-					source_on ( $l_source );
-				}
-				else {
-					source_off ( $l_source );
-				}
 				break;
 
 			case 'synchro' :
@@ -269,7 +236,8 @@ function bridge_disconnect () {
 }
 
 function bridge_sendconfiguration ( $a_bridgeid ) {
-	$l_configuration = array ('radiators' => array (), "sources" => array () );
+	// Bridge klient obsluhuje jen hlavice, rele kotlu (ESPEasy) prebiraji source_set/<kotel> primo z MQTT
+	$l_configuration = array ('radiators' => array () );
 
 	foreach ( array_keys ( $GLOBALS ['heating'] ['radiators'] ) as $l_idx ) {
 		unset ( $l_radiator );
@@ -280,17 +248,7 @@ function bridge_sendconfiguration ( $a_bridgeid ) {
 		}
 		$l_configuration ['radiators'] [$l_idx] = $l_radiator;
 	}
-	foreach ( array_keys ( $GLOBALS ['heating'] ['sources'] ) as $l_idx ) {
-		unset ( $l_source );
-		$l_source = &$GLOBALS ['heating'] ['sources'] [$l_idx];
-
-		if ( $l_source ['bridge'] != $a_bridgeid ) {
-			continue;
-		}
-		$l_configuration ['sources'] [$l_idx] = $l_source;
-	}
-
-	if ( $l_configuration ['radiators'] || $l_configuration ['sources'] ) {
+	if ( $l_configuration ['radiators'] ) {
 		bridge_publish ( 'config/' . $a_bridgeid, $l_configuration );
 	}
 }

@@ -191,8 +191,6 @@ if ( isset ( $_REQUEST ['sourcesettings'] ) ) {
 	// Nastaveni kdo zapina zdroj
 	$l_source ['controledby'] = $_REQUEST ['controled'];
 
-	$l_source ['type'] = $_REQUEST ['type'];
-	$l_source ['type_params'] = $_REQUEST ['type_params'];
 
 	// Nastaveni kdo vytapi radiator
 	foreach ( array_keys ( $GLOBALS ['heating'] ['radiators'] ) as $l_idx ) {
@@ -295,13 +293,9 @@ switch ( $_SESSION ['mode'] ) {
 		echo '</div>';
 
 		echo '<div class="panel setting">';
-		echo '<div class="label">Typ</div>';
-		echo '<label>Typ</label>';
-		echo '<input type="hidden" name="type" value="', SOURCE_TYPE, '">';
-		echo '<span>ESPEasy relé</span>';
-		echo '<label>Nastavení</label>';
-		echo '<input type="text" name="type_params" placeholder="IP,GPIO" title="IP adresa ESPEasy a číslo GPIO relé, např. 192.168.1.50,12" value="', htmlspecialchars ( $l_source ['type_params'] ?? '' ), '" >';
-
+		echo '<div class="label">Ovládání</div>';
+		echo '<label>ESPEasy relé přes MQTT</label>';
+		echo '<span>', htmlspecialchars ( source_topic ( $l_source ) ), '</span>';
 		echo '</div>';
 
 		echo '<div style="text-align:center;"><input type="submit" name="sourcesettings" value="Uložit"></div>';

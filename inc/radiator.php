@@ -105,3 +105,63 @@ function dovolena_time ( $a_value ) {
 	}
 	return strtotime ( $a_value );
 }
+
+/**
+ * Je radiator v danem okamziku na dovolene?
+ * Dovolena plati od zacatku (vcetne) do konce (bez konce), stejne jako v hlavici.
+ *
+ * @param array $a_radiator
+ * @param integer|null $a_time
+ * @return boolean
+ */
+function radiator_dovolena_active ( $a_radiator, $a_time = null ) {
+	$a_time = $a_time ?? time ();
+	if ( !is_array ( $a_radiator[ 'dovolena' ] ?? null ) ) {
+		return false;
+	}
+	$l_from = dovolena_time ( $a_radiator[ 'dovolena' ][ 'from' ] ?? '' );
+	$l_to = dovolena_time ( $a_radiator[ 'dovolena' ][ 'to' ] ?? '' );
+	if ( $l_from === false || $l_to === false ) {
+		return false;
+	}
+	return $l_from <= $a_time && $a_time < $l_to;
+}
+
+/**
+ * Pozadovana teplota podle nastaveni radiatoru: behem dovolene teplota dovolene,
+ * jinak podle tydenniho programu denni (comfort) nebo nocni (night).
+ *
+ * @param array $a_radiator
+ * @param integer|null $a_time
+ * @return float
+ */
+function radiator_required_by_schedule ( $a_radiator, $a_time = null ) {
+	$a_time = $a_time ?? time ();
+
+	if ( radiator_dovolena_active ( $a_radiator, $a_time ) ) {
+		return floatval ( $a_radiator[ 'dovolena' ][ 'temp' ] );
+	}
+
+	$l_den = ['pondeli', 'utery', 'streda', 'ctvrtek', 'patek', 'sobota', 'nedele'] [ intval ( date ( "N", $a_time ) ) - 1 ];
+	$l_cas = date ( "H:i", $a_time );
+	$l_platne = array_filter ( $a_radiator[ $l_den ] ?? [], function ( $l_interval ) use ( $l_cas ) {
+		return $l_interval[ 'from' ] <= $l_cas && $l_cas <= $l_interval[ 'to' ];
+	} );
+
+	return floatval ( count ( $l_platne ) > 0 ? $a_radiator[ 'comfort' ] : $a_radiator[ 'night' ] );
+}
+
+/**
+ * Nejvyssi pripustna pozadovana teplota - denni, behem dovolene pripadne vyssi teplota dovolene
+ *
+ * @param array $a_radiator
+ * @param integer|null $a_time
+ * @return float
+ */
+function radiator_required_max ( $a_radiator, $a_time = null ) {
+	$l_max = floatval ( $a_radiator[ 'comfort' ] );
+	if ( radiator_dovolena_active ( $a_radiator, $a_time ) ) {
+		$l_max = max ( $l_max, floatval ( $a_radiator[ 'dovolena' ][ 'temp' ] ) );
+	}
+	return $l_max;
+}

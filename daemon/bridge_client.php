@@ -6,7 +6,6 @@ require_once 'config.php';
 require_once 'inc/bridge.php';
 require_once 'inc/radiator.php';
 require_once 'inc/cometblue.php';
-require_once 'inc/source.php';
 
 if ( empty( $GLOBALS[ 'argv' ] [ 1 ] ) ) {
 	$l_configfile = 'bridge.json';
@@ -89,24 +88,19 @@ while ( !$GLOBALS [ 'stop' ] ) {
 			$l_radiator [ 'lastdata' ] = $l_radiator_now [ 'lastdata' ];
 
 			// Kontrola, zdali se nemenily pozadovanee nastaveni, tj. programovani, pozaovana teplota max comforty, cas hlavice v rozmezi 1min
+			// (behem dovolene muze byt pozadovana teplota vyssi - teplota dovolene)
 			// Pokud nesedi, tak hlavici prenastav
-			if ( $l_radiator [ 'required' ] > $l_radiator [ 'comfort' ] ) {
+			$l_requiredmax = radiator_required_max ( $l_radiator );
+			if ( $l_radiator [ 'required' ] > $l_requiredmax ) {
 				echo "BAD value:", 'required', PHP_EOL;
-				$l_radiator [ 'required' ] = $l_radiator [ 'comfort' ];
+				$l_radiator [ 'required' ] = $l_requiredmax;
 				$l_bad = true;
 			}
 		}
 		else {
-			// Urci required podle definice
-			$l_defindex = ['pondeli', 'utery', 'streda', 'ctvrtek', 'patek', 'sobota', 'nedele'] [ intval ( date ( "N" ) ) - 1 ];
-			$l_daydef = $l_radiator[ $l_defindex ];
-			// Je cas v nejakem intervalu?
-			$l_cas = date ( "H:i" );
-			$l_platne = array_filter ( $l_daydef, function ( $l_daydef ) use ( $l_cas ) {
-				return $l_daydef[ 'from' ] <= $l_cas && $l_cas <= $l_daydef[ 'to' ];
-			} );
-			$l_requiredtemp = count ( $l_platne ) > 0 ? $l_radiator[ 'comfort' ] : $l_radiator[ 'night' ];
-			echo "Setting required to ", $l_requiredtemp, PHP_EOL;
+			// Urci required podle definice - dovolena, jinak tydenni program
+			$l_requiredtemp = radiator_required_by_schedule ( $l_radiator );
+			echo "Setting required to ", $l_requiredtemp, radiator_dovolena_active ( $l_radiator ) ? " (dovolena)" : "", PHP_EOL;
 			$l_radiator [ 'required' ] = $l_requiredtemp;
 		}
 
