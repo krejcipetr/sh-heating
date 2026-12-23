@@ -77,10 +77,6 @@ echo strtotime($GLOBALS['heating']['next']) - time() + 10;
 
 </head>
 <body class="heatinginfo">
-<form action="heating.php" method="post" class="nocni<?php echo nocni_rezim() ? ' zapnuto' : '';?>">
-	<span>Noční režim: <b><?php echo nocni_rezim() ? 'ZAPNUTÝ' : 'vypnutý';?></b></span>
-	<button type="submit" name="nocni" value="<?php echo nocni_rezim() ? 0 : 1;?>"><?php echo nocni_rezim() ? 'Vypnout – zpět na program' : 'Zapnout pro všechny radiátory';?></button>
-</form>
 <?php
 // KOTEL
 foreach ($GLOBALS['heating']['sources'] as $l_idx => $l_source) {
@@ -136,9 +132,15 @@ foreach ($GLOBALS['heating']['radiators'] as $l_idx => $l_radiator) {
 <?php if ( ($l_profil = radiator_profil_active($l_radiator)) !== null ) { ?>
 		<div class="profil" title="Aktivní profil<?php echo (($l_radiator['profil']['to'] ?? '') !== '') ? ' do ' . htmlspecialchars($l_radiator['profil']['to']) . ':00' : '';?>"><?php echo htmlspecialchars($l_profil);?></div>
 <?php } ?>
+<?php
+    // Bezici rucni plamen jde vzdy vypnout, i kdyz radiator zrovna netopi (ceka na potvrzeni nebo je teplota dosazena)
+    $l_plamen = radiator_flame_active($l_radiator);
+    $l_zapnout = ! $l_plamen && ! $l_radiator['control']['heating'];
+?>
 		<img class="heating"
 			src="<?php echo ($l_radiator['control']["heating"])?'heating.png':'noheating.png';?>"
-			title="topeni" onclick="document.location.href='?changestate=<?php echo $l_idx;?>&newstate=<?php echo (! $l_radiator['control']['heating'])?1:0;?>';">
+			title="<?php echo $l_plamen ? 'Ručně do ' . date('H:i', strtotime($l_radiator['flame_until'])) . ' – kliknutím vypnout' : ($l_zapnout ? 'Zapnout denní teplotu' : 'Vypnout – noční teplota');?>"
+			onclick="document.location.href='?changestate=<?php echo $l_idx;?>&newstate=<?php echo $l_zapnout ? 1 : 0;?>';">
 		<span class="aktualni"><?php printf("%.1f",$l_radiator["current"]);?></span>
 <?php if ( radiator_flame_active($l_radiator) ) { ?>
 		<div class="profil" title="Hlavice v MANUAL na denní teplotě, pak zpět podle programu">ručně do <?php echo date('H:i', strtotime($l_radiator['flame_until']));?></div>
@@ -167,6 +169,12 @@ foreach ($GLOBALS['heating']['radiators'] as $l_idx => $l_radiator) {
 }
 
 ?>
+<!-- Centralni nocni rezim - dlazdice, kliknuti prepne -->
+<form action="heating.php" method="post" class="panel nocni<?php echo nocni_rezim() ? ' zapnuto' : '';?>">
+	<div class="label">Noční režim</div>
+	<button type="submit" name="nocni" value="<?php echo nocni_rezim() ? 0 : 1;?>"
+		title="<?php echo nocni_rezim() ? 'Noční režim zapnutý – kliknutím vypnout, radiátory zpět podle programu' : 'Noční režim vypnutý – kliknutím zapnout, všechny radiátory na noční teplotu';?>"></button>
+</form>
 <div>
 <?php
 
