@@ -7,6 +7,64 @@ require_once 'sem.php';
  * @param array $a_radiator
  * @return string
  */
+/**
+ * Nastavi pozadovanou teplotu radiatoru a s ni i smer vytapeni (nahoru = zvyseni, dolu = snizeni).
+ * Vsechna mista, ktera meni 'required' mimo regulacni cyklus masteru, musi jit pres tuto funkci.
+ *
+ * @param array $a_radiator
+ * @param float $a_required
+ * @return boolean true, pokud se teplota zmenila
+ */
+function radiator_required_set ( &$a_radiator, $a_required ) {
+	$l_nova = floatval ( $a_required );
+	$l_stara = floatval ( $a_radiator[ 'required' ] ?? $l_nova );
+	$a_radiator[ 'required' ] = $l_nova;
+	if ( $l_nova == $l_stara ) {
+		return false;
+	}
+	// Smer vytapeni sleduje zmenu pozadovane teploty - jinak by zustal napr. nahoru pri snizeni na nocni
+	$a_radiator[ 'control' ][ 'direction' ] = ($l_nova > $l_stara) ? 1 : 0;
+	return true;
+}
+
+/**
+ * Pozadovana teplota, ktera ma v hlavici platit: cekajici zmena z GUI, jinak aktualni.
+ *
+ * @param array $a_radiator
+ * @return float
+ */
+function radiator_required_target ( $a_radiator ) {
+	return floatval ( $a_radiator[ 'required_new' ] ?? $a_radiator[ 'required' ] ?? 0 );
+}
+
+/**
+ * Pozadavek na zmenu pozadovane teploty (GUI, nocni rezim). Ulozi se do 'required_new' a radiator
+ * se oznaci k nahrani do hlavice. Regulator dal pracuje s 'required' potvrzenym hlavici; do nej (vcetne smeru
+ * vytapeni) se hodnota dostane az ze cteni hlavice (radiator_actual).
+ *
+ * @param array $a_radiator
+ * @param float $a_required
+ * @return boolean true, pokud jde o novou hodnotu
+ */
+function radiator_required_request ( &$a_radiator, $a_required ) {
+	$l_nova = floatval ( $a_required );
+	if ( $l_nova == radiator_required_target ( $a_radiator ) ) {
+		return false;
+	}
+	// Navrat na hodnotu, kterou hlavice uz ma = zadna cekajici zmena
+	$a_radiator[ 'required_new' ] = ($l_nova == floatval ( $a_radiator[ 'required' ] ?? 0 )) ? null : $l_nova;
+	// Odesle se znovu - na potvrzeni se ceka az od dalsiho odeslani
+	$a_radiator[ 'required_sent' ] = null;
+	$a_radiator[ 'conf' ] = 'modified';
+	return true;
+}
+
+/**
+ * Ma hlavice slabou baterii? Priznak z hlavice nebo procenta pod BATTERY_LIMIT.
+ *
+ * @param array $a_radiator
+ * @return boolean
+ */
 function radiator_lowbattery ( $a_radiator ) {
 	// Priznak primo z hlavice
 	if ( ! empty ( $a_radiator [ 'lowbattery' ] ) ) {
@@ -388,7 +446,7 @@ function nocni_rezim_set ( $a_zapnout ) {
 	$GLOBALS[ 'heating' ][ 'nocni' ] = $a_zapnout;
 	foreach ( array_keys ( $GLOBALS[ 'heating' ][ 'radiators' ] ) as $l_idx ) {
 		$l_radiator = $GLOBALS[ 'heating' ][ 'radiators' ][ $l_idx ];
-		$GLOBALS[ 'heating' ][ 'radiators' ][ $l_idx ][ 'required' ] = radiator_required_by_schedule ( radiator_effective ( $l_radiator ) );
+		radiator_required_request ( $GLOBALS[ 'heating' ][ 'radiators' ][ $l_idx ], radiator_required_by_schedule ( radiator_effective ( $l_radiator ) ) );
 		$GLOBALS[ 'heating' ][ 'radiators' ][ $l_idx ][ 'conf' ] = 'modified';
 	}
 	return true;

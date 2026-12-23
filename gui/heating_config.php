@@ -214,6 +214,11 @@ if ( isset ( $_REQUEST ['radiatorsettings'] ) && ! $l_prehled ) {
 			if ( ! is_numeric ( $_REQUEST [$l_definition] ?? null ) || $l_jeprofil ) {
 				continue;
 			}
+			if ( $l_definition == 'required' ) {
+				// Rucni zmena pozadovane teploty - ceka na odeslani do hlavice, smer nastavi master
+				radiator_required_request ( $l_radiator, $_REQUEST [$l_definition] );
+				continue;
+			}
 			$l_radiator [$l_definition] = floatval ( $_REQUEST [$l_definition] );
 		}
 
@@ -244,10 +249,21 @@ if ( (isset ( $_REQUEST ['radiatorsettings'] ) || isset ( $_REQUEST ['teplotysav
 	foreach ( $l_vybrane as $l_idx ) {
 		foreach ( array ('required', 'night', 'comfort', 'offset' ) as $l_definition ) {
 			$l_hodnota = $_REQUEST ['teploty'] [$l_idx] [$l_definition] ?? null;
-			if ( ! is_numeric ( $l_hodnota ) || floatval ( $l_hodnota ) == ($GLOBALS ['heating'] ['radiators'] [$l_idx] [$l_definition] ?? null) ) {
+			if ( ! is_numeric ( $l_hodnota ) ) {
 				continue;
 			}
-			$GLOBALS ['heating'] ['radiators'] [$l_idx] [$l_definition] = floatval ( $l_hodnota );
+			if ( $l_definition == 'required' ) {
+				if ( radiator_required_request ( $GLOBALS ['heating'] ['radiators'] [$l_idx], $l_hodnota ) ) {
+					$l_zmena = true;
+				}
+				continue;
+			}
+			if ( floatval ( $l_hodnota ) == ($GLOBALS ['heating'] ['radiators'] [$l_idx] [$l_definition] ?? null) ) {
+				continue;
+			}
+			else {
+				$GLOBALS ['heating'] ['radiators'] [$l_idx] [$l_definition] = floatval ( $l_hodnota );
+			}
 			$GLOBALS ['heating'] ['radiators'] [$l_idx] ['conf'] = 'modified';
 			$l_zmena = true;
 		}
@@ -525,7 +541,7 @@ switch ( $_SESSION ['mode'] ) {
 		<div class="panel setting">
 		<div class="label">Teploty</div>
 		<label>Nastavené</label> <input type="text" name="required"
-			value="<?php echo $l_radiator["required"];?>"> <br> <label>Noční</label>
+			value="<?php echo radiator_required_target ( $l_radiator );?>"> <br> <label>Noční</label>
 		<input type="text" name="night"
 			value="<?php echo $l_radiator["night"];?>"> <br> <label>Denní</label>
 		<input type="text" name="comfort"
@@ -573,7 +589,8 @@ switch ( $_SESSION ['mode'] ) {
 				$l_rad = $GLOBALS ['heating'] ['radiators'] [$l_idx];
 				echo '<div class="panel setting"><div class="label">', $l_jeden ? 'Teploty' : 'Teploty – ' . htmlspecialchars ( $l_rad ['name'] ), '</div>';
 				foreach ( array ('required' => 'Nastavené', 'night' => 'Noční', 'comfort' => 'Denní', 'offset' => 'Korekce' ) as $l_definition => $l_popis ) {
-					echo '<label>', $l_popis, '</label> <input type="text" name="teploty[', $l_idx, '][', $l_definition, ']" value="', htmlspecialchars ( ( string ) ($l_rad [$l_definition] ?? '') ), '"> <br>';
+					$l_hodnota = ($l_definition == 'required') ? radiator_required_target ( $l_rad ) : ($l_rad [$l_definition] ?? '');
+					echo '<label>', $l_popis, '</label> <input type="text" name="teploty[', $l_idx, '][', $l_definition, ']" value="', htmlspecialchars ( ( string ) $l_hodnota ), '"> <br>';
 				}
 				echo '</div>';
 			}

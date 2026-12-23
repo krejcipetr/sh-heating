@@ -80,8 +80,17 @@ while ( true ) {
 				}
 
 				// Do hlavice jde nastaveni vcetne pripadneho aktivniho profilu a nocniho rezimu
-				$l_effective = radiator_effective ( $l_radiator );
-				$l_radiator ['required'] = $l_effective ['required'];
+				// Do hlavice jde i cekajici zmena z GUI (required_new). 'required' pro regulator se nemeni -
+				// prevezme se az potvrzene hlavici (radiator_actual).
+				$l_effective = $l_radiator;
+				$l_effective ['required'] = radiator_required_target ( $l_radiator );
+				$l_effective = radiator_effective ( $l_effective );
+				unset ( $l_effective ['required_new'], $l_effective ['required_sent'] );
+				if ( isset ( $l_radiator ['required_new'] ) ) {
+					// Nocni rezim muze pozadavek snizit - ceka se na to, co opravdu odeslo
+					$l_radiator ['required_new'] = $l_effective ['required'];
+					$l_radiator ['required_sent'] = time ();
+				}
 				bridge_publish('radiator_reconfigure/' . $l_radiator ['name'], $l_effective);
 				printf ( "Sent new configuration [%s]".PHP_EOL, $l_radiator ['name'] );
 

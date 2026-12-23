@@ -70,12 +70,29 @@ function bridgemaster_message ( $message ) {
 			}
 			$l_radiator ['lowbattery'] = ! empty ( $l_config ['lowbattery'] );
 
-			if ( $l_radiator ['conf'] != 'modified' ) {
-				$l_radiator ['required'] = $l_config ['required'];
-				// Hlavice prectena jeste pred prepnutim do nocniho rezimu nesmi spustit topeni
-				if ( nocni_rezim () ) {
-					$l_radiator ['required'] = min ( $l_radiator ['required'], radiator_effective ( $l_radiator ) ['required'] );
+			// Pozadovana teplota pro regulator = potvrzena hlavici (vcetne rucni zmeny na hlavici), meni i smer
+			$l_required = $l_config ['required'];
+			// Hlavice prectena jeste pred prepnutim do nocniho rezimu nesmi spustit topeni
+			if ( nocni_rezim () ) {
+				$l_required = min ( $l_required, radiator_effective ( $l_radiator ) ['required'] );
+			}
+			radiator_required_set ( $l_radiator, $l_required );
+
+			// Cekajici zmena z GUI: hlavice ji potvrdila, nebo ji ani minutu po odeslani nema (program mezitim prepnul)
+			if ( isset ( $l_radiator ['required_new'] ) ) {
+				if ( floatval ( $l_config ['required'] ) == floatval ( $l_radiator ['required_new'] ) ) {
+					fprintf ( STDOUT, "MQTT: Radiator [%s] confirmed required %s" . PHP_EOL, $l_casti [1], $l_radiator ['required_new'] );
+					$l_radiator ['required_new'] = null;
+					$l_radiator ['required_sent'] = null;
 				}
+				elseif ( ! empty ( $l_radiator ['required_sent'] ) && time () - $l_radiator ['required_sent'] > 60 ) {
+					fprintf ( STDOUT, "MQTT: Radiator [%s] did not confirm required %s (has %s), dropped" . PHP_EOL, $l_casti [1], $l_radiator ['required_new'], $l_config ['required'] );
+					$l_radiator ['required_new'] = null;
+					$l_radiator ['required_sent'] = null;
+				}
+			}
+
+			if ( $l_radiator ['conf'] != 'modified' ) {
 				$l_radiator ['lastdata'] = $l_config ['lastdata'];
 				$l_radiator ['conf'] = $l_config ['conf'];
 			}

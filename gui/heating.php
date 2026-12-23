@@ -31,26 +31,10 @@ if (isset($_POST['nocni'])) {
 // V nocnim rezimu nelze jednotlivy radiator zapnout
 if (isset($_REQUEST['changestate']) && ! (nocni_rezim() && ! empty($_REQUEST['newstate']))) {
     $l_radiator = & $GLOBALS['heating']['radiators'][$_REQUEST['changestate']];
-    // Zhasnuty plamen = zapnout (denni teplota), horici = vypnout (nocni)
-    $l_radiator['control']['direction'] = ! empty($_REQUEST['newstate']) ? 1 : 0;
-    $l_day = mktime(0, 0, 0);
-    // Denni/nocni teplota vcetne pripadneho aktivniho profilu
+    // Zhasnuty plamen = zapnout (denni teplota), horici = vypnout (nocni), vcetne pripadneho aktivniho profilu.
+    // Jen pozadavek (required_new): smer, topeni i statistiku urci regulator az podle teploty potvrzene hlavici.
     $l_effective = radiator_effective($l_radiator);
-    $l_radiator['required'] = ($l_radiator['control']['direction']) ? $l_effective['comfort'] : $l_effective['night'];
-
-    if ($l_radiator['control']['direction'] != $l_radiator['control']['heating']) {
-    	if ( $l_radiator['control']['direction'] ) {
-    		$l_radiator['control']['runningfrom'] = date ( FORMAT_DATETIME );
-    	}
-    	elseif ( ! empty ( $l_radiator ['control'] ['runningfrom'] ) ) {
-    		$l_radiator ['statistic'] ['day'] [$l_day] = ($l_radiator ['statistic'] ['day'] [$l_day] ?? 0) + (time () - strtotime ( $l_radiator ['control'] ['runningfrom'] )) / 60;
-    		$l_radiator ['statistic'] ['summary'] += (time () - strtotime ( $l_radiator ['control'] ['runningfrom'] )) / 60;
-    		$l_radiator ['control'] ['runningfrom'] = null;
-    	}
-    }
-
-    $l_radiator['control']['heating'] = $l_radiator['control']['direction'];
-    $l_radiator['conf'] = 'modified';
+    radiator_required_request($l_radiator, ! empty($_REQUEST['newstate']) ? $l_effective['comfort'] : $l_effective['night']);
     unset($l_radiator);
     radiators_save();
     touch(fastfile);
@@ -163,7 +147,7 @@ foreach ($GLOBALS['heating']['radiators'] as $l_idx => $l_radiator) {
 			echo '</span>';
     }
 	else { ?>
-		<span class="required" onclick="document.location.href='?changemode=<?php echo $l_idx;?>&newmode=1';"><?php printf("%s", $l_radiator["required"]);?> °C</span>
+		<span class="required" onclick="document.location.href='?changemode=<?php echo $l_idx;?>&newmode=1';"><?php printf("%s", $l_radiator["required"]);?><?php if (isset($l_radiator['required_new'])) { ?>&nbsp;&rarr;&nbsp;<span title="Čeká na odeslání do hlavice"><?php printf("%s", $l_radiator['required_new']);?></span><?php } ?> °C</span>
 <?php }?>
 
 	</div>
