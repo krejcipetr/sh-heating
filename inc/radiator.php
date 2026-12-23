@@ -394,9 +394,78 @@ function radiator_effective ( $a_radiator, $a_time = null ) {
 			}
 		}
 	}
-	// Rezim hlavice: MANUAL jen pri centralnim nocnim rezimu, jinak AUTO
-	$a_radiator[ 'manual' ] = nocni_rezim ();
-	return $a_radiator[ 'manual' ] ? radiator_nocni ( $a_radiator, $a_time ) : $a_radiator;
+	// Rezim hlavice: MANUAL pri centralnim nocnim rezimu (nocni teplota) nebo zapnutem plameni (drzi 'required'), jinak AUTO
+	if ( nocni_rezim () ) {
+		$a_radiator[ 'manual' ] = true;
+		return radiator_nocni ( $a_radiator, $a_time );
+	}
+	$a_radiator[ 'manual' ] = radiator_flame_active ( $a_radiator, $a_time );
+	return $a_radiator;
+}
+
+/**
+ * Plati rucni teplota z plamene (hlavice v MANUAL)?
+ *
+ * @param array $a_radiator
+ * @param integer|null $a_time
+ * @return boolean
+ */
+function radiator_flame_active ( $a_radiator, $a_time = null ) {
+	if ( empty ( $a_radiator[ 'flame_until' ] ) ) {
+		return false;
+	}
+	$l_do = strtotime ( $a_radiator[ 'flame_until' ] );
+	return $l_do !== false && $l_do > ($a_time ?? time ());
+}
+
+/**
+ * Do kdy ma platit plamen zapnuty v $a_time:
+ *  - zapnuto po FLAME_LIMIT => FLAME_LATE,
+ *  - jinak do nejblizsiho vypnuti podle programu ten den (konec intervalu, pokles teploty vcetne dovolene),
+ *  - kdyz uz ten den zadne vypnuti neni (den bez programu nebo intervaly skoncily) => do FLAME_LIMIT.
+ *
+ * @param array $a_radiator
+ * @param integer|null $a_time
+ * @return integer timestamp
+ */
+function radiator_flame_end ( $a_radiator, $a_time = null ) {
+	$a_time = $a_time ?? time ();
+	$l_limit = strtotime ( date ( 'Y-m-d', $a_time ) . ' ' . FLAME_LIMIT );
+	if ( $a_time >= $l_limit ) {
+		return $a_time + FLAME_LATE;
+	}
+	// Program vcetne pripadneho profilu, bez vlivu plamene
+	unset ( $a_radiator[ 'flame_until' ] );
+	$l_program = radiator_effective ( $a_radiator, $a_time );
+	$l_predchozi = radiator_required_by_schedule ( $l_program, $a_time );
+	$l_pulnoc = strtotime ( date ( 'Y-m-d', $a_time ) . ' +1 day' );
+	// Hlavice pracuje v desetiminutovych krocich; stav useku se bere uvnitr nej (konec intervalu 08:00 = od 08:00 nocni)
+	for ( $l_cas = (intdiv ( $a_time, 600 ) + 1) * 600; $l_cas < $l_pulnoc; $l_cas += 600 ) {
+		$l_teplota = radiator_required_by_schedule ( $l_program, $l_cas + 300 );
+		if ( $l_teplota < $l_predchozi ) {
+			return $l_cas;
+		}
+		$l_predchozi = $l_teplota;
+	}
+	return $l_limit;
+}
+
+/**
+ * Konec plamene: vrati hlavici do AUTO s teplotou podle programu (vola master).
+ *
+ * @param array $a_radiator
+ * @param integer|null $a_time
+ * @return boolean true, pokud plamen prave skoncil
+ */
+function radiator_flame_update ( &$a_radiator, $a_time = null ) {
+	if ( empty ( $a_radiator[ 'flame_until' ] ) || radiator_flame_active ( $a_radiator, $a_time ) ) {
+		return false;
+	}
+	$a_radiator[ 'flame_until' ] = null;
+	radiator_required_request ( $a_radiator, radiator_required_by_schedule ( radiator_effective ( $a_radiator, $a_time ), $a_time ) );
+	// I beze zmeny teploty se musi hlavice prepnout zpet do AUTO
+	$a_radiator[ 'conf' ] = 'modified';
+	return true;
 }
 
 /*
@@ -445,6 +514,8 @@ function nocni_rezim_set ( $a_zapnout ) {
 	}
 	$GLOBALS[ 'heating' ][ 'nocni' ] = $a_zapnout;
 	foreach ( array_keys ( $GLOBALS[ 'heating' ][ 'radiators' ] ) as $l_idx ) {
+		// Nocni rezim rusi rucni teplotu z plamene
+		$GLOBALS[ 'heating' ][ 'radiators' ][ $l_idx ][ 'flame_until' ] = null;
 		$l_radiator = $GLOBALS[ 'heating' ][ 'radiators' ][ $l_idx ];
 		radiator_required_request ( $GLOBALS[ 'heating' ][ 'radiators' ][ $l_idx ], radiator_required_by_schedule ( radiator_effective ( $l_radiator ) ) );
 		$GLOBALS[ 'heating' ][ 'radiators' ][ $l_idx ][ 'conf' ] = 'modified';

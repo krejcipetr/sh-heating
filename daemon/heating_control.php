@@ -75,6 +75,11 @@ while ( true ) {
 					printf ( "Profile of radiator [%s]: %s" . PHP_EOL, $l_radiator ['name'], $l_radiator ['profil_applied'] !== '' ? $l_radiator ['profil_applied'] : 'zakladni nastaveni' );
 				}
 
+				// Konec plamene => zpet do AUTO podle programu
+				if ( radiator_flame_update ( $l_radiator ) ) {
+					printf ( "Flame of radiator [%s] ended, back to AUTO" . PHP_EOL, $l_radiator ['name'] );
+				}
+
 				if ( $l_radiator ['conf'] != 'modified' ) {
 					continue;
 				}

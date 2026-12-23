@@ -33,8 +33,17 @@ if (isset($_REQUEST['changestate']) && ! (nocni_rezim() && ! empty($_REQUEST['ne
     $l_radiator = & $GLOBALS['heating']['radiators'][$_REQUEST['changestate']];
     // Zhasnuty plamen = zapnout (denni teplota), horici = vypnout (nocni), vcetne pripadneho aktivniho profilu.
     // Jen pozadavek (required_new): smer, topeni i statistiku urci regulator az podle teploty potvrzene hlavici.
+    // Zapnuty plamen drzi hlavici v MANUAL do nejblizsiho vypnuti podle programu (viz radiator_flame_end).
+    $l_radiator['flame_until'] = null;
     $l_effective = radiator_effective($l_radiator);
-    radiator_required_request($l_radiator, ! empty($_REQUEST['newstate']) ? $l_effective['comfort'] : $l_effective['night']);
+    if (! empty($_REQUEST['newstate'])) {
+        radiator_required_request($l_radiator, $l_effective['comfort']);
+        $l_radiator['flame_until'] = date(FORMAT_DATETIME, radiator_flame_end($l_radiator));
+    } else {
+        radiator_required_request($l_radiator, $l_effective['night']);
+    }
+    // I beze zmeny teploty se meni rezim hlavice (MANUAL/AUTO)
+    $l_radiator['conf'] = 'modified';
     unset($l_radiator);
     radiators_save();
     touch(fastfile);
@@ -131,6 +140,9 @@ foreach ($GLOBALS['heating']['radiators'] as $l_idx => $l_radiator) {
 			src="<?php echo ($l_radiator['control']["heating"])?'heating.png':'noheating.png';?>"
 			title="topeni" onclick="document.location.href='?changestate=<?php echo $l_idx;?>&newstate=<?php echo (! $l_radiator['control']['heating'])?1:0;?>';">
 		<span class="aktualni"><?php printf("%.1f",$l_radiator["current"]);?></span>
+<?php if ( radiator_flame_active($l_radiator) ) { ?>
+		<div class="profil" title="Hlavice v MANUAL na denní teplotě, pak zpět podle programu">ručně do <?php echo date('H:i', strtotime($l_radiator['flame_until']));?></div>
+<?php } ?>
 <?php if ( radiator_lowbattery($l_radiator) ) { ?>
 		<div class="baterie" title="Slabá baterie v hlavici">&#x1FAAB; vyměnit baterie<?php echo (is_numeric($l_radiator['battery'] ?? null) && $l_radiator['battery'] <= 100) ? ' (' . intval($l_radiator['battery']) . '&nbsp;%)' : '';?></div>
 <?php } ?>

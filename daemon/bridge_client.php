@@ -86,8 +86,11 @@ while ( !$GLOBALS [ 'stop' ] ) {
 
 		// Centralni nocni rezim: hlavice musi byt v MANUAL a drzet nocni teplotu (behem dovolene pripadne nizsi).
 		// Zacatek a konec dovolene v MANUAL hlida tato kontrola, ne hlavice.
+		// Plamen (flame_until): MANUAL drzi teplotu pozadovanou masterem, konec plamene hlida master
+		$l_plamen = ! empty ( $l_radiator [ 'flame_until' ] );
+		$l_manualtemp = $l_plamen ? floatval ( $l_radiator [ 'required' ] ) : radiator_required_by_schedule ( $l_radiator );
 		if ( ! empty ( $l_radiator [ 'manual' ] )
-				&& ( ! $l_radiator_now [ 'manual' ] || $l_radiator_now [ 'required' ] != radiator_required_by_schedule ( $l_radiator ) ) ) {
+				&& ( ! $l_radiator_now [ 'manual' ] || $l_radiator_now [ 'required' ] != $l_manualtemp ) ) {
 			echo "BAD value:", 'manual/required', PHP_EOL;
 			$l_bad = true;
 		}
@@ -114,10 +117,21 @@ while ( !$GLOBALS [ 'stop' ] ) {
 			}
 		}
 		else {
-			// Urci required podle definice - dovolena, jinak tydenni program
-			$l_requiredtemp = radiator_required_by_schedule ( $l_radiator );
-			echo "Setting required to ", $l_requiredtemp, radiator_dovolena_active ( $l_radiator ) ? " (dovolena)" : "", PHP_EOL;
+			// Urci required podle definice - dovolena, jinak tydenni program; pri plameni teplota od mastera
+			$l_requiredtemp = ( ! empty ( $l_radiator [ 'manual' ] ) ) ? $l_manualtemp : radiator_required_by_schedule ( $l_radiator );
+			// Teplota pozadovana masterem (plamen, GUI), kterou hlavice drzi, se pri oprave jine hodnoty neztrati -
+			// jinak by se topeni po kliknuti na plamen pri dalsim cteni zase vypnulo (mimo nocni rezim)
+			if ( empty ( $l_radiator [ 'manual' ] )
+					&& floatval ( $l_radiator_now [ 'required' ] ) == floatval ( $l_radiator [ 'required' ] )
+					&& $l_radiator_now [ 'required' ] <= radiator_required_max ( $l_radiator ) ) {
+				$l_requiredtemp = $l_radiator_now [ 'required' ];
+				echo "Keeping required ", $l_requiredtemp, PHP_EOL;
+			}
+			else {
+				echo "Setting required to ", $l_requiredtemp, radiator_dovolena_active ( $l_radiator ) ? " (dovolena)" : "", PHP_EOL;
+			}
 			$l_radiator [ 'required' ] = $l_requiredtemp;
+			$l_radiator [ 'current' ] = $l_radiator_now [ 'current' ];
 		}
 
 		// Odesli informace na MQTT

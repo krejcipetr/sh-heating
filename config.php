@@ -5,6 +5,10 @@ define("INTERVAL", (testing) ? 1 : 10);
 define("PIN", "0 0 0 0");
 define("BATTERY_LIMIT", 10);
 define("HEATING_TIMEOUT", 15 * 60);
+// Plamen v GUI: denni teplota v MANUAL do nejblizsiho vypnuti podle programu ten den; kdyz uz zadne neni,
+// do FLAME_LIMIT; zapnuto po FLAME_LIMIT => na FLAME_LATE sekund
+define("FLAME_LIMIT", "21:00");
+define("FLAME_LATE", 60 * 60);
 define("fastfile", "/tmp/heatingfast");
 define("delaydisplay", 2);
 
