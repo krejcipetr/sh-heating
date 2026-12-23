@@ -407,6 +407,10 @@ function cometblue_receiveconf ( $a_mac, $a_pin, $a_dovolena = null ) {
 	$l_radiator [ 'battery' ] = $l_output[ CHARACTERISTIC_BATTERY[ 0 ] ][ 0 ];
 	// Hlavice sama hlasi slabou baterii: lowBattery = bit 11 stavu = 2. bajt, bit 3
 	$l_radiator [ 'lowbattery' ] = ( bool ) (($l_output[ CHARACTERISTIC_SETTINGS[ 0 ] ][ 1 ] ?? 0) & 0x08);
+	// Syrovy stav (3 bajty) pro ladeni. 'satisfied' = bit 19 (3. bajt, 0x08) - podle xrucka/cometblue "teplota dosazena",
+	// nepotvrzene; nenastaveny bit by znamenal, ze hlavice pozaduje vytapeni.
+	$l_radiator [ 'status' ] = array_pad ( array_slice ( ( array ) $l_output[ CHARACTERISTIC_SETTINGS[ 0 ] ], 0, 3 ), 3, 0 );
+	$l_radiator [ 'satisfied' ] = ( bool ) ($l_radiator [ 'status' ][ 2 ] & 0x08);
 	$l_radiator [ 'lastdata' ] = serialize ( $l_output );
 
 	return $l_radiator;

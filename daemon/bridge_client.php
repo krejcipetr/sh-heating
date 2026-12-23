@@ -99,6 +99,12 @@ while ( !$GLOBALS [ 'stop' ] ) {
 		$l_radiator [ 'battery' ] = $l_radiator_now [ 'battery' ];
 		$l_radiator [ 'lowbattery' ] = $l_radiator_now [ 'lowbattery' ];
 		printf ( "Battery %s %%%s" . PHP_EOL, $l_radiator [ 'battery' ], radiator_lowbattery ( $l_radiator ) ? ' - LOW BATTERY' : '' );
+		// Ladeni: syrovy stav hlavice a bit satisfied proti teplotam (overeni, zda hlavice hlasi pozadavek na vytapeni)
+		printf ( "Status %s (%s), mode %s, current %.1f, required %.1f%s" . PHP_EOL,
+			implode ( ' ', array_map ( function ( $v ) { return sprintf ( '%02x', $v ); }, $l_radiator_now [ 'status' ] ) ),
+			$l_radiator_now [ 'satisfied' ] ? 'satisfied' : 'NOT satisfied', $l_radiator_now [ 'manual' ] ? 'MANUAL' : 'AUTO',
+			$l_radiator_now [ 'current' ], $l_radiator_now [ 'required' ],
+			($l_radiator_now [ 'status' ][ 1 ] & 0x01) ? ', motor moving' : '' );
 
 		// Prevezmi hodnoty pouze pokud to bylo nastaveni planovace korektni, jinak oprav
 		if ( !$l_bad ) {
