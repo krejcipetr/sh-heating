@@ -58,6 +58,13 @@ while ( true ) {
 	while ( true ) {
 		$GLOBALS ['bridge'] ['client']->loop ();
 
+		// Pozadavek z GUI na okamzite nacteni dat z hlavic - bridge klienti reaguji na topic "now"
+		if ( file_exists ( nowfile ) ) {
+			unlink ( nowfile );
+			bridge_publish ( 'now', '' );
+			printf ( "Request for reading radiators (now)" . PHP_EOL );
+		}
+
 		// Zmena z GUI (fastfile) se do hlavic posila hned, jinak kazdych RECONFIGUREINTERVAL sekund.
 		// Pozor: podminka nesmi byt jen v hlavicce smycky - pri INTERVAL 1 min (testing) by konec cyklu
 		// nastal driv nez RECONFIGUREINTERVAL a nastaveni by se neodeslalo nikdy.

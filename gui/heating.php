@@ -61,7 +61,12 @@ else {
 // Primo z GUI; kdyz PHP webu nema rozsireni mosquitto nebo bridge.json, posle ho daemon
 // (uvidi nowfile, publikuje "now" a soubor smaze - ceka se jen na prevzeti, nejdele 5 s).
 if ( isset( $_REQUEST[ 'sesbirat' ] ) ) {
-    bridge_publish_once ( 'now', '' );
+    if ( ! bridge_publish_once ( 'now', '' ) ) {
+        touch ( nowfile );
+        for ( $l_i = 0; $l_i < 5 && file_exists ( nowfile ); $l_i++ ) {
+            sleep ( 1 );
+        }
+    }
     header ( 'Location: heating.php' );
     exit();
 }

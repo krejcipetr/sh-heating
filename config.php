@@ -29,5 +29,8 @@ $GLOBALS['logs'] = realpath(dirname(__FILE__)) . "/state/";
 // takze web by je zapsal do sveho soukromeho /tmp, ktery daemon nevidi.
 // fastfile - GUI jim prerusi cekani daemonu (okamzite zpracovani)
 define("fastfile", $GLOBALS['logs'] . "heatingfast");
+// nowfile - GUI jim pozada daemon o publikovani MQTT "now" (bridge klienti hned nactou data z hlavic),
+// kdyz PHP webu nema rozsireni mosquitto nebo bridge.json
+define("nowfile", $GLOBALS['logs'] . "heatingnow");
 // Soubor, ze ktereho se pocita klic semaforu (ftok) - musi to byt stejny soubor pro GUI i daemon
 define("semfile", $GLOBALS['logs'] . "heating.sem");
