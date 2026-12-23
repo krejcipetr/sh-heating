@@ -70,16 +70,25 @@ function bridgemaster_message ( $message ) {
 			}
 			$l_radiator ['lowbattery'] = ! empty ( $l_config ['lowbattery'] );
 
-			// Pozadovana teplota pro regulator = potvrzena hlavici (vcetne rucni zmeny na hlavici), meni i smer
-			$l_required = $l_config ['required'];
-			// Hlavice prectena jeste pred prepnutim do nocniho rezimu nesmi spustit topeni
-			if ( nocni_rezim () ) {
-				$l_required = min ( $l_required, radiator_effective ( $l_radiator ) ['required'] );
+			// Bridge hlavici prave opravuje na teplotu od mastera (required_req) - hlavice zatim hlasi jinou.
+			// Pozadovana teplota na masteru (required i cekajici required_new) se tim neprepise.
+			$l_oprava = isset ( $l_config ['required_req'] ) && floatval ( $l_config ['required_req'] ) != floatval ( $l_config ['required'] );
+			if ( $l_oprava ) {
+				fprintf ( STDOUT, "MQTT: Radiator [%s] has required %s, bridge repairs it to %s - required kept" . PHP_EOL, $l_casti [1], $l_config ['required'], $l_config ['required_req'] );
 			}
-			radiator_required_set ( $l_radiator, $l_required );
+			else {
+				// Pozadovana teplota pro regulator = potvrzena hlavici (vcetne rucni zmeny na hlavici), meni i smer
+				$l_required = $l_config ['required'];
+				// Hlavice prectena jeste pred prepnutim do nocniho rezimu nesmi spustit topeni
+				if ( nocni_rezim () ) {
+					$l_required = min ( $l_required, radiator_effective ( $l_radiator ) ['required'] );
+				}
+				radiator_required_set ( $l_radiator, $l_required );
+			}
 
-			// Cekajici zmena z GUI: hlavice ji potvrdila, nebo ji ani minutu po odeslani nema (program mezitim prepnul)
-			if ( isset ( $l_radiator ['required_new'] ) ) {
+			// Cekajici zmena z GUI: hlavice ji potvrdila, nebo ji ani minutu po odeslani nema (program mezitim prepnul).
+			// Behem opravy bridgem se nezahazuje.
+			if ( isset ( $l_radiator ['required_new'] ) && ! $l_oprava ) {
 				if ( floatval ( $l_config ['required'] ) == floatval ( $l_radiator ['required_new'] ) ) {
 					fprintf ( STDOUT, "MQTT: Radiator [%s] confirmed required %s" . PHP_EOL, $l_casti [1], $l_radiator ['required_new'] );
 					$l_radiator ['required_new'] = null;
@@ -221,6 +230,10 @@ function bridgeclient_message ( $message ) {
 				}
 				else {
 					$l_radiator = $l_config;
+					// Pozadovana teplota od mastera (GUI, profil) - pri cteni ji hlavice musi vratit, jinak ji bridge hned opravi.
+					// Plati do potvrzeni hlavici nebo do prepnuti tydenniho programu (pak vyhrava program hlavice).
+					$l_radiator ['required_req'] = floatval ( $l_config ['required'] );
+					$l_radiator ['required_req_program'] = radiator_required_by_schedule ( $l_config );
 				}
 
 				// Nova konfigurace v JSON, ale neni v hlavicich

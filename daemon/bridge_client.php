@@ -95,6 +95,28 @@ while ( !$GLOBALS [ 'stop' ] ) {
 			$l_bad = true;
 		}
 
+		// Teplota pozadovana masterem (radiator_reconfigure), kterou hlavice nevratila => hned opravit.
+		// V MANUAL to hlida kontrola vyse. Kdyz mezitim prepnul tydenni program (nebo zacala/skoncila dovolena),
+		// pozadavek uz neplati a v AUTO vyhrava program hlavice.
+		if ( isset ( $l_radiator [ 'required_req' ] ) && empty ( $l_radiator [ 'manual' ] ) ) {
+			if ( floatval ( $l_radiator_now [ 'required' ] ) == floatval ( $l_radiator [ 'required_req' ] ) ) {
+				echo "Required ", $l_radiator [ 'required_req' ], " confirmed", PHP_EOL;
+				$l_radiator [ 'required_req' ] = null;
+			}
+			elseif ( radiator_required_by_schedule ( $l_radiator ) != floatval ( $l_radiator [ 'required_req_program' ] ?? 0 ) ) {
+				echo "Required ", $l_radiator [ 'required_req' ], " dropped - schedule switched", PHP_EOL;
+				$l_radiator [ 'required_req' ] = null;
+			}
+			elseif ( $l_radiator [ 'required_req' ] > radiator_required_max ( $l_radiator ) ) {
+				echo "Required ", $l_radiator [ 'required_req' ], " dropped - over maximum", PHP_EOL;
+				$l_radiator [ 'required_req' ] = null;
+			}
+			else {
+				echo "BAD value:", 'required ', $l_radiator_now [ 'required' ], ' instead of ', $l_radiator [ 'required_req' ], PHP_EOL;
+				$l_bad = true;
+			}
+		}
+
 		// Stav baterie plati vzdy, i kdyz se hlavice bude opravovat
 		$l_radiator [ 'battery' ] = $l_radiator_now [ 'battery' ];
 		$l_radiator [ 'lowbattery' ] = $l_radiator_now [ 'lowbattery' ];
@@ -125,9 +147,14 @@ while ( !$GLOBALS [ 'stop' ] ) {
 		else {
 			// Urci required podle definice - dovolena, jinak tydenni program; pri plameni teplota od mastera
 			$l_requiredtemp = ( ! empty ( $l_radiator [ 'manual' ] ) ) ? $l_manualtemp : radiator_required_by_schedule ( $l_radiator );
+			// Nepotvrzena teplota pozadovana masterem ma prednost pred programem.
 			// Teplota pozadovana masterem (plamen, GUI), kterou hlavice drzi, se pri oprave jine hodnoty neztrati -
 			// jinak by se topeni po kliknuti na plamen pri dalsim cteni zase vypnulo (mimo nocni rezim)
-			if ( empty ( $l_radiator [ 'manual' ] )
+			if ( empty ( $l_radiator [ 'manual' ] ) && isset ( $l_radiator [ 'required_req' ] ) ) {
+				$l_requiredtemp = $l_radiator [ 'required_req' ];
+				echo "Setting required to requested ", $l_requiredtemp, PHP_EOL;
+			}
+			elseif ( empty ( $l_radiator [ 'manual' ] )
 					&& floatval ( $l_radiator_now [ 'required' ] ) == floatval ( $l_radiator [ 'required' ] )
 					&& $l_radiator_now [ 'required' ] <= radiator_required_max ( $l_radiator ) ) {
 				$l_requiredtemp = $l_radiator_now [ 'required' ];
@@ -140,9 +167,12 @@ while ( !$GLOBALS [ 'stop' ] ) {
 			$l_radiator [ 'current' ] = $l_radiator_now [ 'current' ];
 		}
 
-		// Odesli informace na MQTT
+		// Odesli informace na MQTT - vzdy skutecnou pozadovanou teplotu z hlavice.
+		// Kdyz ji bridge opravuje na teplotu od mastera, jde s ni required_req a master svou pozadovanou neprepise.
+		$l_actual = $l_radiator;
+		$l_actual [ 'required' ] = $l_radiator_now [ 'required' ];
 		echo "Sending data ", $l_radiator [ 'name' ];
-		bridge_publish ( 'radiator_actual/' . $l_radiator [ 'name' ], $l_radiator );
+		bridge_publish ( 'radiator_actual/' . $l_radiator [ 'name' ], $l_actual );
 		echo " OK", PHP_EOL;
 
 		if ( $l_bad ) {
