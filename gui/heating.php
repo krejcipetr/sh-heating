@@ -18,7 +18,9 @@ radiators_load();
 if (isset($_REQUEST['changestate'])) {
     $l_radiator = & $GLOBALS['heating']['radiators'][$_REQUEST['changestate']];
     $l_radiator['control']['direction'] = $_REQUEST['newstate'];
-    $l_radiator['required'] = ($l_radiator['control']['direction']) ? $l_radiator['comfort'] : $l_radiator['night'];
+    // Denni/nocni teplota vcetne pripadneho aktivniho profilu
+    $l_effective = radiator_effective($l_radiator);
+    $l_radiator['required'] = ($l_radiator['control']['direction']) ? $l_effective['comfort'] : $l_effective['night'];
 
     if ($l_radiator['control']['direction'] != $l_radiator['control']['heating']) {
     	if ( $l_radiator['control']['direction'] ) {
@@ -118,6 +120,9 @@ foreach ($GLOBALS['heating']['radiators'] as $l_idx => $l_radiator) {
 		<div
 		class="panel radiator <?php echo $l_radiator['control']['direction']?"heating":"cooling";?>">
 		<div class="label"><?php echo htmlspecialchars($l_radiator['name'])?></div>
+<?php if ( ($l_profil = radiator_profil_active($l_radiator)) !== null ) { ?>
+		<div class="profil" title="Aktivní profil<?php echo (($l_radiator['profil']['to'] ?? '') !== '') ? ' do ' . htmlspecialchars($l_radiator['profil']['to']) . ':00' : '';?>"><?php echo htmlspecialchars($l_profil);?></div>
+<?php } ?>
 		<img class="heating"
 			src="<?php echo ($l_radiator['control']["heating"])?'heating.png':'noheating.png';?>"
 			title="topeni" onclick="document.location.href='?changestate=<?php echo $l_idx;?>&newstate=<?php echo (! $l_radiator['control']['direction'])?1:0;?>';">

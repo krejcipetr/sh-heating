@@ -247,7 +247,8 @@ function bridge_sendconfiguration ( $a_bridgeid ) {
 		if ( $l_radiator ['bridge'] != $a_bridgeid ) {
 			continue;
 		}
-		$l_configuration ['radiators'] [$l_idx] = $l_radiator;
+		// Nastaveni vcetne pripadneho aktivniho profilu
+		$l_configuration ['radiators'] [$l_idx] = radiator_effective ( $l_radiator );
 	}
 	if ( $l_configuration ['radiators'] ) {
 		bridge_publish ( 'config/' . $a_bridgeid, $l_configuration );

@@ -65,11 +65,18 @@ while ( true ) {
 			foreach ( array_keys ( $GLOBALS ['heating'] ['radiators'] ) as $l_idx ) {
 				unset ( $l_radiator );
 				$l_radiator = & $GLOBALS ['heating'] ['radiators'] [$l_idx];
+
+				// Zacatek/konec docasneho profilu => nahrat nove nastaveni
+				if ( radiator_profil_update ( $l_radiator ) ) {
+					printf ( "Profile of radiator [%s]: %s" . PHP_EOL, $l_radiator ['name'], $l_radiator ['profil_applied'] !== '' ? $l_radiator ['profil_applied'] : 'zakladni nastaveni' );
+				}
+
 				if ( $l_radiator ['conf'] != 'modified' ) {
 					continue;
 				}
 
-				bridge_publish('radiator_reconfigure/' . $l_radiator ['name'], $l_radiator);
+				// Do hlavice jde nastaveni vcetne pripadneho aktivniho profilu
+				bridge_publish('radiator_reconfigure/' . $l_radiator ['name'], radiator_effective ( $l_radiator ));
 				printf ( "Sent new configuration [%s]".PHP_EOL, $l_radiator ['name'] );
 
 				$l_radiator ['conf'] = 'saved';

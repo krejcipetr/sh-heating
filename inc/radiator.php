@@ -10,7 +10,8 @@ require_once 'sem.php';
 function control_info_radiator ( $a_radiator ) {
 	$l_day = mktime ( 0, 0, 0 );
 	$l_cas = ($a_radiator [ 'control' ] [ 'runningfrom' ]) ? ((time () - strtotime ( $a_radiator [ 'control' ] [ 'runningfrom' ] )) / 60) : 0;
-	return sprintf ( "Name: %s" . PHP_EOL, $a_radiator [ 'name' ] ) . (($a_radiator [ 'current' ] != $a_radiator [ 'previous' ]) ? sprintf ( "Current temp: %.1f=>%.1f" . PHP_EOL, $a_radiator [ 'previous' ], $a_radiator [ 'current' ] ) : sprintf (
+	$l_profil = radiator_profil_active ( $a_radiator );
+	return sprintf ( "Name: %s" . PHP_EOL, $a_radiator [ 'name' ] ) . (($l_profil !== null) ? sprintf ( "Profile: %s%s" . PHP_EOL, $l_profil, (($a_radiator [ 'profil' ] [ 'to' ] ?? '') !== '') ? ' (do ' . $a_radiator [ 'profil' ] [ 'to' ] . ')' : '' ) : '') . (($a_radiator [ 'current' ] != $a_radiator [ 'previous' ]) ? sprintf ( "Current temp: %.1f=>%.1f" . PHP_EOL, $a_radiator [ 'previous' ], $a_radiator [ 'current' ] ) : sprintf (
 			"Current temp: %.1f" . PHP_EOL, $a_radiator [ 'current' ] )) . sprintf ( "Required temp: %.1f" . PHP_EOL, $a_radiator [ 'required' ] ) . sprintf ( "Direction: %d" . PHP_EOL, $a_radiator [ 'control' ] [ 'direction' ] ) . sprintf (
 			"Heating: %d" . PHP_EOL, $a_radiator [ 'control' ] [ 'heating' ] ) . sprintf ( "State: %s" . PHP_EOL, $a_radiator [ 'control' ] [ 'state' ] ) . sprintf ( "Today: %.1f hours" . PHP_EOL,
 			floatval ( ($a_radiator [ 'statistic' ] [ 'day' ] [ $l_day ] + $l_cas) / 60 ) ) . sprintf ( "Summary: %.1f hours" . PHP_EOL, floatval ( ($a_radiator [ 'statistic' ] [ 'summary' ] + $l_cas) / 60 ) ) . sprintf ( "Running from: %s" . PHP_EOL,
@@ -33,7 +34,7 @@ function control_info_source ( $a_source ) {
  * Ulozi globalni promenou na FS
  */
 function radiators_save () {
-	array_walk ( $GLOBALS [ 'heating' ][ 'radiators' ], 'radiator_clean' );
+	radiators_clean_all ();
 
 	file_put_contents ( $GLOBALS [ 'logs' ] . 'radiators_logs.json', file_get_contents ( $GLOBALS [ 'logs' ] . 'radiators.json' ), FILE_APPEND );
 	file_put_contents ( $GLOBALS [ 'logs' ] . 'radiators.json', json_encode ( $GLOBALS [ 'heating' ] ) );
@@ -45,7 +46,26 @@ function radiators_load () {
 	semdown ();
 	$GLOBALS [ 'heating' ] = json_decode ( file_get_contents ( $GLOBALS [ 'logs' ] . 'radiators.json' ), true );
 
+	radiators_clean_all ();
+}
+
+/**
+ * Vycisti radiatory i sdilene profily (maji stejny program)
+ */
+function radiators_clean_all () {
+	// Chybejici nebo poskozeny radiators.json nesmi shodit stranku ani daemon
+	if ( !is_array ( $GLOBALS [ 'heating' ] ?? null ) ) {
+		$GLOBALS [ 'heating' ] = array();
+	}
+	foreach ( ['radiators', 'sources'] as $l_klic ) {
+		if ( !is_array ( $GLOBALS [ 'heating' ][ $l_klic ] ?? null ) ) {
+			$GLOBALS [ 'heating' ][ $l_klic ] = array();
+		}
+	}
 	array_walk ( $GLOBALS [ 'heating' ][ 'radiators' ], 'radiator_clean' );
+	if ( is_array ( $GLOBALS [ 'heating' ][ 'profily' ] ?? null ) ) {
+		array_walk ( $GLOBALS [ 'heating' ][ 'profily' ], 'radiator_clean' );
+	}
 }
 
 
@@ -209,4 +229,147 @@ function radiator_interval_round ( $a_from, $a_to ) {
 		return false;
 	}
 	return array('from' => $l_from, 'to' => $l_to);
+}
+
+
+/*
+ * PROFILY
+ * Sdilena knihovna pojmenovanych sad nastaveni: $GLOBALS['heating']['profily'] => [nazev => [...]].
+ * Kazdy radiator muze mit jeden profil docasne pouzity ('profil' => ['name', 'from', 'to'], format FORMAT_DOVOLENA),
+ * stejny profil muze pouzivat vic radiatoru najednou.
+ * Zakladni nastaveni radiatoru se nemeni - profil se jen prekryje pri odesilani konfigurace do hlavice
+ * (radiator_effective), po skonceni se tak vzdy vrati puvodni rezim.
+ */
+
+/** Polozky nastaveni, ktere profil obsahuje */
+const PROFIL_POLE = ['night', 'comfort', 'offset', 'pondeli', 'utery', 'streda', 'ctvrtek', 'patek', 'sobota', 'nedele'];
+
+/**
+ * Sdilene profily
+ *
+ * @return array [nazev => profil]
+ */
+function profily () {
+	return is_array ( $GLOBALS[ 'heating' ][ 'profily' ] ?? null ) ? $GLOBALS[ 'heating' ][ 'profily' ] : array();
+}
+
+/**
+ * Vytvori profil z (zakladniho) nastaveni radiatoru
+ *
+ * @param array $a_radiator
+ * @return array
+ */
+function radiator_profil_from ( $a_radiator ) {
+	$l_profil = array();
+	foreach ( PROFIL_POLE as $l_pole ) {
+		$l_profil[ $l_pole ] = $a_radiator[ $l_pole ] ?? null;
+	}
+	return $l_profil;
+}
+
+/**
+ * Nazev profilu, ktery je u radiatoru v danem okamziku pouzity, jinak null
+ *
+ * @param array $a_radiator
+ * @param integer|null $a_time
+ * @return string|null
+ */
+function radiator_profil_active ( $a_radiator, $a_time = null ) {
+	$a_time = $a_time ?? time ();
+	$l_aktivace = $a_radiator[ 'profil' ] ?? null;
+	if ( !is_array ( $l_aktivace ) || !isset ( profily ()[ $l_aktivace[ 'name' ] ?? '' ] ) ) {
+		return null;
+	}
+	// Prazdne od/do = bez omezeni, tj. profil plati trvale
+	if ( ($l_aktivace[ 'from' ] ?? '') !== '' ) {
+		$l_from = dovolena_time ( $l_aktivace[ 'from' ] );
+		if ( $l_from === false || $a_time < $l_from ) {
+			return null;
+		}
+	}
+	if ( ($l_aktivace[ 'to' ] ?? '') !== '' ) {
+		$l_to = dovolena_time ( $l_aktivace[ 'to' ] );
+		if ( $l_to === false || $a_time >= $l_to ) {
+			return null;
+		}
+	}
+	return ( string ) $l_aktivace[ 'name' ];
+}
+
+/**
+ * Nastaveni, ktere ma byt v hlavici: zakladni, behem pouziteho profilu prekryte profilem
+ *
+ * @param array $a_radiator
+ * @param integer|null $a_time
+ * @return array
+ */
+function radiator_effective ( $a_radiator, $a_time = null ) {
+	$l_name = radiator_profil_active ( $a_radiator, $a_time );
+	if ( $l_name !== null ) {
+		$l_profil = profily ()[ $l_name ];
+		foreach ( PROFIL_POLE as $l_pole ) {
+			if ( isset ( $l_profil[ $l_pole ] ) ) {
+				$a_radiator[ $l_pole ] = $l_profil[ $l_pole ];
+			}
+		}
+	}
+	return $a_radiator;
+}
+
+/**
+ * Hlida zmenu aktivniho profilu vcetne nepovinneho od/do (vola master i GUI). Skoncene nebo smazane pouziti odebere
+ * a pri zmene pouziteho profilu oznaci radiator k nahrani do hlavice.
+ *
+ * @param array $a_radiator
+ * @param integer|null $a_time
+ * @return boolean true, pokud se pouzity profil zmenil
+ */
+function radiator_profil_update ( &$a_radiator, $a_time = null ) {
+	$a_time = $a_time ?? time ();
+
+	$l_aktivace = $a_radiator[ 'profil' ] ?? null;
+	if ( is_array ( $l_aktivace ) ) {
+		$l_trvale = ($l_aktivace[ 'to' ] ?? '') === '';
+		$l_to = $l_trvale ? false : dovolena_time ( $l_aktivace[ 'to' ] );
+		if ( (!$l_trvale && ($l_to === false || $a_time >= $l_to)) || !isset ( profily ()[ $l_aktivace[ 'name' ] ?? '' ] ) ) {
+			$a_radiator[ 'profil' ] = null;
+		}
+	}
+
+	$l_name = radiator_profil_active ( $a_radiator, $a_time ) ?? '';
+	if ( ($a_radiator[ 'profil_applied' ] ?? '') === $l_name ) {
+		return false;
+	}
+	$a_radiator[ 'profil_applied' ] = $l_name;
+	$a_radiator[ 'conf' ] = 'modified';
+	return true;
+}
+
+/**
+ * Radiatory, ktere maji profil pouzity nebo naplanovany
+ *
+ * @param string $a_name
+ * @return array [index => nazev radiatoru]
+ */
+function profil_radiators ( $a_name ) {
+	$l_out = array();
+	foreach ( $GLOBALS[ 'heating' ][ 'radiators' ] as $l_idx => $l_radiator ) {
+		if ( ( string ) ($l_radiator[ 'profil' ][ 'name' ] ?? "\0") === ( string ) $a_name ) {
+			$l_out[ $l_idx ] = $l_radiator[ 'name' ];
+		}
+	}
+	return $l_out;
+}
+
+/**
+ * Po zmene sdileneho profilu oznaci k nahrani radiatory, ktere ho prave pouzivaji
+ *
+ * @param string $a_name
+ */
+function profil_modified ( $a_name ) {
+	foreach ( array_keys ( $GLOBALS[ 'heating' ][ 'radiators' ] ) as $l_idx ) {
+		if ( radiator_profil_active ( $GLOBALS[ 'heating' ][ 'radiators' ][ $l_idx ] ) === ( string ) $a_name ) {
+			$GLOBALS[ 'heating' ][ 'radiators' ][ $l_idx ][ 'conf' ] = 'modified';
+		}
+	}
 }

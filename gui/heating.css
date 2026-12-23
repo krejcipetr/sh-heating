@@ -44,10 +44,20 @@ input {
 	width: 4em;
 }
 
+.panel.setting>input[type="submit"], .panel.setting>input[type="button"] {
+	width: auto;
+	max-width: calc(100% - 4px);
+}
+
+.panel.setting>select {
+	margin: 2px;
+	max-width: calc(100% - 4px);
+}
+
 .panel.setting>label {
 	display: inline-table;
 	margin-left: 5px;
-	width: 100px;
+	width: 85px;
 }
 
 .programator_den {
@@ -153,4 +163,49 @@ input {
 	border: 1px solid black;
 	margin: 10px;
 	padding: 10px 0px 10px 0px;
+}
+/* Aktivni profil radiatoru */
+.heatinginfo>.radiator>.profil {
+	font-size: smaller;
+	font-style: italic;
+}
+
+.profily input[type="button"][disabled] {
+	font-weight: bold;
+}
+
+/* Panely profilu pres celou sirku */
+.panel.profily {
+	display: block;
+	width: auto;
+	height: auto;
+	padding-bottom: 5px;
+}
+
+.profily>.radek {
+	margin: 5px;
+}
+
+.profily>.radek>label {
+	display: inline-block;
+	min-width: 80px;
+}
+
+.profily>.radek>label~label {
+	min-width: 0;
+	margin-left: 10px;
+}
+
+.profily>.radek>input, .profily>.radek>select {
+	margin: 2px;
+	font-size: 15px;
+}
+
+.profily>.radek>input[type="text"] {
+	width: 9em;
+}
+
+.profily>.radek>span {
+	margin-left: 10px;
+	font-style: italic;
 }

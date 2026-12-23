@@ -34,10 +34,21 @@ if ( ! isset ( $_SESSION ['mode'] ) ) {
 
 if ( isset ( $_REQUEST ['radiator'] ) ) {
 	$_SESSION ['radiator'] = intval ( $_REQUEST ['radiator'] );
+	// Po vyberu radiatoru se rovnou upravuje jeho aktivni profil
+	$_SESSION ['profil'] = radiator_profil_active ( $GLOBALS ['heating'] ['radiators'] [$_SESSION ['radiator']] ?? array () ) ?? '';
 }
 if ( ! isset ( $_SESSION ['radiator'] ) ) {
 	reset ( $GLOBALS ['heating'] ['radiators'] );
 	$_SESSION ['radiator'] = key ( $GLOBALS ['heating'] ['radiators'] );
+	$_SESSION ['profil'] = radiator_profil_active ( $GLOBALS ['heating'] ['radiators'] [$_SESSION ['radiator']] ?? array () ) ?? '';
+}
+
+// Upravovane nastaveni: '' = vlastni nastaveni radiatoru, jinak nazev sdileneho profilu
+if ( isset ( $_REQUEST ['profil'] ) ) {
+	$_SESSION ['profil'] = ( string ) $_REQUEST ['profil'];
+}
+if ( ! isset ( profily () [$_SESSION ['profil'] ?? ''] ) ) {
+	$_SESSION ['profil'] = '';
 }
 
 if ( isset ( $_REQUEST ['source'] ) ) {
@@ -54,6 +65,83 @@ if ( ! isset ( $_SESSION ['source'] ) ) {
  * @var boolen $l_zmena
  */
 $l_zmena = false;
+
+/**
+ * Chybova hlaska pro uzivatele
+ *
+ * @var string $l_chyba
+ */
+$l_chyba = '';
+
+// PROFILY - sdilena knihovna nastaveni; kazdy radiator ma svuj aktivni profil (nebo vlastni nastaveni)
+$l_vybrane = ($_SESSION ['radiator'] == - 1) ? array_keys ( $GLOBALS ['heating'] ['radiators'] ) : array ($_SESSION ['radiator'] );
+
+// Novy profil jako kopie prave upravovaneho nastaveni (profilu nebo zakladniho nastaveni radiatoru)
+if ( isset ( $_REQUEST ['profilnew'] ) ) {
+	$l_name = trim ( ( string ) ($_REQUEST ['profilname'] ?? '') );
+	if ( $l_name === '' || mb_strlen ( $l_name ) > 40 || is_numeric ( $l_name ) ) {
+		$l_chyba = "Zadejte název profilu (nejvýše 40 znaků, ne jen číslo).";
+	}
+	elseif ( isset ( profily () [$l_name] ) ) {
+		$l_chyba = "Profil „" . $l_name . "“ už existuje.";
+	}
+	elseif ( $_SESSION ['profil'] === '' && $_SESSION ['radiator'] == - 1 ) {
+		$l_chyba = "Vyberte radiátor nebo profil, ze kterého se má nový profil zkopírovat.";
+	}
+	else {
+		$GLOBALS ['heating'] ['profily'] [$l_name] = ($_SESSION ['profil'] !== '') ? profily () [$_SESSION ['profil']] : radiator_profil_from ( $GLOBALS ['heating'] ['radiators'] [$_SESSION ['radiator']] );
+		$_SESSION ['profil'] = $l_name;
+		$l_zmena = true;
+	}
+}
+
+// Nastaveni aktivniho profilu - kazdy radiator muze mit jiny
+if ( isset ( $_REQUEST ['profilactivate'] ) ) {
+	$l_jeden = ($_SESSION ['radiator'] != - 1);
+	// Od/do je nepovinne a zadava se jen u jednoho radiatoru
+	$l_od = $l_jeden ? trim ( ( string ) ($_REQUEST ['profilfrom'] ?? '') ) : '';
+	$l_do = $l_jeden ? trim ( ( string ) ($_REQUEST ['profilto'] ?? '') ) : '';
+	$l_from = ($l_od === '') ? null : dovolena_time ( $l_od );
+	$l_to = ($l_do === '') ? null : dovolena_time ( $l_do );
+
+	if ( $l_from === false ) {
+		$l_chyba = "Chybné datum „od“.";
+	}
+	elseif ( $l_to === false || ($l_to !== null && $l_to <= ($l_from ?? time ())) ) {
+		$l_chyba = "Chybné datum „do“ – musí být v budoucnu a po začátku.";
+	}
+	else {
+		foreach ( $l_vybrane as $l_idx ) {
+			$l_name = $_REQUEST ['aktivni'] [$l_idx] ?? null;
+			if ( ! is_string ( $l_name ) || ($l_name !== '' && ! isset ( profily () [$l_name] )) ) {
+				continue;
+			}
+			unset ( $l_radiator );
+			$l_radiator = & $GLOBALS ['heating'] ['radiators'] [$l_idx];
+			// V prehledu vsech se nezmenenym radiatorum zachova pripadne od/do
+			if ( ! $l_jeden && ( string ) ($l_radiator ['profil'] ['name'] ?? '') === $l_name ) {
+				continue;
+			}
+			$l_radiator ['profil'] = ($l_name === '') ? null : array ('name' => $l_name, 'from' => ($l_from === null) ? '' : date ( FORMAT_DOVOLENA, $l_from ), 'to' => ($l_to === null) ? '' : date ( FORMAT_DOVOLENA, $l_to ) );
+			radiator_profil_update ( $l_radiator );
+			if ( $l_jeden ) {
+				$_SESSION ['profil'] = $l_name;
+			}
+			$l_zmena = true;
+		}
+		unset ( $l_radiator );
+	}
+}
+
+// Smazani profilu - zrusi se i jeho pouziti u vsech radiatoru
+if ( isset ( $_REQUEST ['profildel'] ) && $_SESSION ['profil'] !== '' ) {
+	foreach ( array_keys ( profil_radiators ( $_SESSION ['profil'] ) ) as $l_idx ) {
+		$GLOBALS ['heating'] ['radiators'] [$l_idx] ['profil'] = null;
+	}
+	unset ( $GLOBALS ['heating'] ['profily'] [$_SESSION ['profil']] );
+	$_SESSION ['profil'] = '';
+	$l_zmena = true;
+}
 
 // Ma se ulozit dovolena?
 if ( isset ( $_REQUEST ['dovolena'] ) ) {
@@ -88,8 +176,11 @@ if ( isset ( $_REQUEST ['dovolenadel'] ) ) {
 	}
 }
 
+// Vsechny radiatory bez vybraneho profilu = jen prehled, neni co upravovat ani odkud kopirovat
+$l_prehled = ($_SESSION ['radiator'] == - 1 && $_SESSION ['profil'] === '');
+
 // Ma se ulozit nastaveni radiatoru/hlavice
-if ( isset ( $_REQUEST ['radiatorsettings'] ) ) {
+if ( isset ( $_REQUEST ['radiatorsettings'] ) && ! $l_prehled ) {
 
 	if ( $_SESSION ['radiator'] == - 1 ) {
 		$l_radiators = array_keys ( $GLOBALS ['heating'] ['radiators'] );
@@ -98,13 +189,28 @@ if ( isset ( $_REQUEST ['radiatorsettings'] ) ) {
 		$l_radiators = array ($_SESSION ['radiator'] );
 	}
 
-	// Jednotlive radiatory
-	foreach ( $l_radiators as $l_idx ) {
+	// Kam se uklada: sdileny profil (jednou), jinak zakladni nastaveni vybranych radiatoru
+	$l_cile = array ();
+	$l_jeprofil = ($_SESSION ['profil'] !== '');
+	if ( $l_jeprofil ) {
+		$l_cile [] = & $GLOBALS ['heating'] ['profily'] [$_SESSION ['profil']];
+		profil_modified ( $_SESSION ['profil'] );
+		// Ulozit i kdyz profil zatim zadny radiator nepouziva
+		$l_zmena = true;
+	}
+	else {
+		foreach ( $l_radiators as $l_idx ) {
+			$l_cile [] = & $GLOBALS ['heating'] ['radiators'] [$l_idx];
+			$GLOBALS ['heating'] ['radiators'] [$l_idx] ['conf'] = 'modified';
+		}
+	}
+
+	foreach ( array_keys ( $l_cile ) as $l_c ) {
 		unset ( $l_radiator );
-		$l_radiator = &  $GLOBALS ['heating'] ['radiators'] [$l_idx];
+		$l_radiator = & $l_cile [$l_c];
 
 		foreach ( array ('required', 'night', 'comfort', 'offset' ) as $l_definition ) {
-			if ( ! is_numeric ( $_REQUEST [$l_definition] ) ) {
+			if ( ! is_numeric ( $_REQUEST [$l_definition] ?? null ) || ($l_jeprofil && $l_definition == 'required') ) {
 				continue;
 			}
 			$l_radiator [$l_definition] = floatval ( $_REQUEST [$l_definition] );
@@ -117,7 +223,7 @@ if ( isset ( $_REQUEST ['radiatorsettings'] ) ) {
 				}
 				// Cas zaokrouhleny na 10 minut - hlavice jemnejsi krok neumi
 				elseif ( ($l_interval = radiator_interval_round ( $_REQUEST ['from' . $l_den . $l_idx2], $_REQUEST ['to' . $l_den . $l_idx2] )) === false ) {
-					if ( $_SESSION ['radiator'] != - 1 ) {
+					if ( $_SESSION ['radiator'] != - 1 || $l_jeprofil ) {
 						unset ( $l_radiator [$l_den] [$l_idx2] );
 					}
 				}
@@ -128,38 +234,12 @@ if ( isset ( $_REQUEST ['radiatorsettings'] ) ) {
 			ksort($l_radiator[$l_den], SORT_NUMERIC);
 		}
 
-		$l_radiator ['conf'] = 'modified';
 	}
-	unset ( $l_radiator );
-}
-
-// Ma se ulozit nastaveni radiatoru/hlavice
-if ( isset ( $_REQUEST ['radiatornextday'] ) ) {
-	if ( $_SESSION ['radiator'] == - 1 ) {
-		$l_radiators = array_keys ( $GLOBALS ['heating'] ['radiators'] );
-	}
-	else {
-		$l_radiators = array ($_SESSION ['radiator'] );
-	}
-
-	$l_def = array_keys ( $l_dny );
-	$l_dalsiden = $l_def [array_search ( $_REQUEST ['radiatornextdayX'], $l_def ) + 1];
-
-	foreach ( $l_radiators as $l_idx ) {
-		unset ( $l_radiator );
-		$l_radiator = &  $GLOBALS ['heating'] ['radiators'] [$l_idx];
-		foreach ( array (0, 1, 2, 3 ) as $l_radek ) {
-			$l_interval = radiator_interval_round ( $_REQUEST ['from' . $_REQUEST ['radiatornextdayX'] . $l_radek] ?? '', $_REQUEST ['to' . $_REQUEST ['radiatornextdayX'] . $l_radek] ?? '' );
-			$l_radiator [$l_dalsiden] [$l_radek] = ($l_interval !== false) ? $l_interval : array ('from' => '', 'to' => '' );
-		}
-
-		$l_radiator ['conf'] = 'modified';
-	}
-	unset ( $l_radiator );
+	unset ( $l_radiator, $l_cile );
 }
 
 // Kopie celeho radiatoru
-if ( isset ( $_REQUEST ['radiatorcopy'] ) ) {
+if ( isset ( $_REQUEST ['radiatorcopy'] ) && $_SESSION ['radiator'] != - 1 ) {
 	unset ( $l_radiator );
 	$l_radiator = & $GLOBALS ['heating'] ['radiators'] [$_REQUEST ['radiatorcopy']];
 
@@ -238,6 +318,26 @@ foreach ( $GLOBALS ['heating'] ['radiators'] as $l_radiator ) {
 <link rel="stylesheet" type="text/css" href="heating.css" />
 <meta http-equiv="refresh"
 	content="<?php  strtotime($GLOBALS['heating']['next'])-time() + 10;?>; url=<?php basename(__FILE__)?>">
+<script>
+// Zkopiruje intervaly dne do nasledujiciho dne, nic neuklada
+function kopirujDen(den) {
+	var dny = <?php echo json_encode ( array_keys ( $l_dny ) );?>;
+	var dalsi = dny[dny.indexOf(den) + 1];
+	var pole = document.forms['data'].elements;
+	for (var i = 0; i < 4; i++) {
+		['from', 'to'].forEach(function (x) {
+			pole[x + dalsi + i].value = pole[x + den + i].value;
+		});
+	}
+}
+// Enter v teplotach a casech uklada formular, ne prvni tlacitko na strance (Nastavit profil)
+document.addEventListener('keydown', function (e) {
+	if (e.key === 'Enter' && /^(required|night|comfort|offset|(from|to)[a-z]+[0-3])$/.test(e.target.name || '')) {
+		e.preventDefault();
+		document.forms['data'].elements['radiatorsettings'].click();
+	}
+});
+</script>
 </head>
 <body style=""><?php
 // generace stranky
@@ -259,8 +359,12 @@ else {
 	echo " žádné";
 }
 echo "</div>";
+if ( $l_chyba !== '' ) {
+	echo '<div class="queue" style="color:red;">', htmlspecialchars ( $l_chyba ), '</div>';
+}
+
 // Vlastni zobrazeni
-echo '<form action="#" method="post" name="data">';
+echo '<form action="heating_config.php" method="post" name="data">';
 switch ( $_SESSION ['mode'] ) {
 	// KOTLE
 	case 2 :
@@ -321,8 +425,6 @@ switch ( $_SESSION ['mode'] ) {
 
 	// Planovani
 	case 0 :
-		echo '<input type="hidden" id="radiatornextdayX" name="radiatornextdayX" value="" >';
-
 		echo '<div class="pokoje">';
 		foreach ( $GLOBALS ['heating'] ['radiators'] as $l_idx => $l_radiator ) {
 			echo '<input type="button" value="', htmlspecialchars ( $l_radiator ['name'] ), '" onclick="document.location.href=\'?radiator=', $l_idx, '\';">';
@@ -340,12 +442,61 @@ switch ( $_SESSION ['mode'] ) {
 		else {
 			$l_radiator = array ();
 		}
+		// Pouzity profil vybranych radiatoru
+		$l_jeden = ($_SESSION ['radiator'] != - 1);
+		echo '<div class="panel setting profily"><div class="label">', $l_jeden ? 'Použitý profil' : 'Použité profily', '</div>';
+		foreach ( $l_vybrane as $l_idx ) {
+			$l_rad = $GLOBALS ['heating'] ['radiators'] [$l_idx] ?? array ();
+			$l_nastaveny = ( string ) ($l_rad ['profil'] ['name'] ?? '');
+			$l_od = ( string ) ($l_rad ['profil'] ['from'] ?? '');
+			$l_do = ( string ) ($l_rad ['profil'] ['to'] ?? '');
 
+			echo '<div class="radek"><label>', $l_jeden ? 'Profil' : htmlspecialchars ( $l_rad ['name'] ), '</label>';
+			echo '<select name="aktivni[', $l_idx, ']"><option value="">vlastní nastavení</option>';
+			foreach ( array_keys ( profily () ) as $l_name ) {
+				echo '<option value="', htmlspecialchars ( $l_name ), '"', ($l_nastaveny === ( string ) $l_name) ? ' selected' : '', '>', htmlspecialchars ( $l_name ), '</option>';
+			}
+			echo '</select>';
+			if ( $l_jeden ) {
+				echo '<label>od</label><input type="text" name="profilfrom" placeholder="hned" title="Nepovinné, např. 23.12.2026 18 – celé hodiny, prázdné = hned" value="', ($l_od !== '') ? htmlspecialchars ( $l_od ) . ':00' : '', '">';
+				echo '<label>do</label><input type="text" name="profilto" placeholder="trvale" title="Nepovinné, např. 30.12.2026 18 – celé hodiny, prázdné = trvale" value="', ($l_do !== '') ? htmlspecialchars ( $l_do ) . ':00' : '', '">';
+				echo '<input type="submit" name="profilactivate" value="Nastavit">';
+			}
+			// Co prave plati
+			if ( $l_nastaveny !== '' ) {
+				if ( radiator_profil_active ( $l_rad ) !== null ) {
+					echo '<span>platí ', ($l_do !== '') ? 'do ' . htmlspecialchars ( $l_do ) . ':00' : 'trvale', '</span>';
+				}
+				elseif ( $l_od !== '' && dovolena_time ( $l_od ) > time () ) {
+					echo '<span>začne platit ', htmlspecialchars ( $l_od ), ':00', ($l_do !== '') ? ', do ' . htmlspecialchars ( $l_do ) . ':00' : '', '</span>';
+				}
+				else {
+					echo '<span>už neplatí</span>';
+				}
+			}
+			echo '</div>';
+		}
+		if ( ! $l_jeden ) {
+			echo '<div class="radek"><input type="submit" name="profilactivate" value="Nastavit"></div>';
+		}
+		echo '</div>';
+
+		// Formular nastaveni: vlastni nastaveni se vypise u radiatoru, sdileny profil az ve sprave profilu
+		ob_start ();
+		// Upravuje se sdileny profil - formular ukazuje jeho hodnoty
+		if ( $_SESSION ['profil'] !== '' ) {
+			$l_kde = profil_radiators ( $_SESSION ['profil'] );
+			echo '<div style="text-align:center;">Upravujete sdílený profil <b>', htmlspecialchars ( $_SESSION ['profil'] ), '</b>',
+				$l_kde ? ' – použitý u: ' . htmlspecialchars ( implode ( ', ', $l_kde ) ) : ' – zatím nikde nepoužitý', '</div>';
+			$l_radiator = array_merge ( $l_radiator, profily () [$_SESSION ['profil']] );
+		}
+
+		if ( ! $l_prehled ) {
 		?>
 		<div class="panel setting">
 		<div class="label">Teploty</div>
-		<label>Nastavené</label> <input type="text" name="required"
-			value="<?php echo $l_radiator["required"];?>"> <br> <label>Noční</label>
+		<?php if ( $_SESSION ['profil'] === '' ) { ?><label>Nastavené</label> <input type="text" name="required"
+			value="<?php echo $l_radiator["required"];?>"> <br> <?php } ?><label>Noční</label>
 		<input type="text" name="night"
 			value="<?php echo $l_radiator["night"];?>"> <br> <label>Denní</label>
 		<input type="text" name="comfort"
@@ -371,26 +522,50 @@ switch ( $_SESSION ['mode'] ) {
 				echo "<br>";
 			}
 
-			// kopirovani do dalsiho dne
+			// kopirovani do dalsiho dne - jen ve formulari, ulozi se az tlacitkem Ulozit
 			if ( $l_den !== 'nedele' ) {
-				echo '<div style="text-align:center;"><input type="submit" name="radiatornextday" value=">>" onclick="document.getElementById(\'radiatornextdayX\').value=\'', $l_den, '\';"></div>';
+				echo '<div style="text-align:center;"><input type="button" value=">>" title="Zkopírovat do dalšího dne (bez uložení)" onclick="kopirujDen(\'', $l_den, '\');"></div>';
 			}
 
 			echo '</div>';
 		}
 
-		echo '<div style="text-align:center;"><input type="submit" name="radiatorsettings" value="Uložit"></div>';
+		echo '<div style="text-align:center;"><input type="submit" name="radiatorsettings" value="', ($_SESSION ['profil'] !== '') ? 'Uložit profil' : 'Uložit', '"></div>';
+		}
+		$l_editor = ob_get_clean ();
+
+		if ( $_SESSION ['profil'] === '' ) {
+			echo $l_editor;
+		}
+		elseif ( $l_jeden ) {
+			echo '<div style="text-align:center;"><input type="button" value="Upravit vlastní nastavení radiátoru" onclick="document.location.href=\'?profil=\';"></div>';
+		}
 
 		// Kopirovani do statnich radiatoru
 		echo '<div class="pokoje">';
 		foreach ( $GLOBALS ['heating'] ['radiators'] as $l_idx => $l_radiator ) {
-			if ( $l_idx === $_SESSION ['radiator'] ) {
+			if ( $_SESSION ['radiator'] == - 1 || $_SESSION ['profil'] !== '' || $l_idx === $_SESSION ['radiator'] ) {
 				continue;
 			}
 			echo '<input type="button" value="', htmlspecialchars ( $l_radiator ['name'] ), '" onclick="document.location.href=\'?radiatorcopy=', $l_idx, '\';">';
 		}
 		echo '</div>';
 
+		echo '</div>';
+
+		// Sprava sdilenych profilu - mimo nastaveni radiatoru
+		echo '<div class="panel setting profily"><div class="label">Správa profilů</div>';
+		echo '<div class="radek"><label>Upravit</label>';
+		foreach ( array_keys ( profily () ) as $l_name ) {
+			echo '<input type="button" value="', htmlspecialchars ( $l_name ), '" ', ($_SESSION ['profil'] === ( string ) $l_name) ? 'disabled' : '', ' onclick="document.location.href=\'?profil=', htmlspecialchars ( rawurlencode ( $l_name ) ), '\';">';
+		}
+		echo '</div>';
+		echo '<div class="radek"><label>Nový profil</label><input type="text" name="profilname" placeholder="název" maxlength="40">';
+		echo '<input type="submit" name="profilnew" value="Vytvořit jako kopii"></div>';
+		if ( $_SESSION ['profil'] !== '' ) {
+			echo '<div class="radek"><label>Smazat</label><input type="submit" name="profildel" value="Smazat profil ', htmlspecialchars ( $_SESSION ['profil'] ), '" onclick="return confirm(\'Opravdu smazat profil? Radiátory, které ho používají, se vrátí na vlastní nastavení.\');"></div>';
+			echo $l_editor;
+		}
 		echo '</div>';
 
 		break;
