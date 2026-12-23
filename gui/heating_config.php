@@ -351,6 +351,26 @@ foreach ( $GLOBALS ['heating'] ['radiators'] as $l_radiator ) {
 	$l_zmeny [] = $l_radiator ['name'];
 }
 
+/**
+ * 2. sloupec panelu Teploty s ostatnimi hodnotami pozadovane teploty - jen pro cteni (bez name, neodesilaji se).
+ * Nastavene = cil (required_new, jinak required); tady stav, ze ktereho pracuje regulator a odesilani do hlavice.
+ */
+function teploty_required_info ( $a_radiator ) {
+	echo '<div class="sloupec stav">';
+	$l_sent = $a_radiator ['required_sent'] ?? null;
+	$l_hodnoty = array (
+		array ('V hlavici', $a_radiator ['required'] ?? '', 'Teplota potvrzená hlavicí – podle ní pracuje regulátor (required)'),
+		array ('Čeká', $a_radiator ['required_new'] ?? '', 'Změna, která čeká na odeslání nebo potvrzení hlavicí (required_new)'),
+		array ('Odesláno', is_numeric ( $l_sent ) ? date ( 'H:i:s', ( int ) $l_sent ) : '', 'Kdy daemon změnu odeslal do hlavice' . (is_numeric ( $l_sent ) ? ' – ' . date ( FORMAT_DATETIME, ( int ) $l_sent ) : '') . ' (required_sent)'),
+		array ('Předchozí', $a_radiator ['requiredprevious'] ?? '', 'Požadovaná teplota v minulém cyklu regulátoru (requiredprevious)'),
+	);
+	foreach ( $l_hodnoty as $l_hodnota ) {
+		echo '<label title="', htmlspecialchars ( $l_hodnota [2] ), '">', $l_hodnota [0], '</label> <input type="text" readonly tabindex="-1" title="',
+			htmlspecialchars ( $l_hodnota [2] ), '" value="', htmlspecialchars ( ( string ) $l_hodnota [1] ), '"> <br>';
+	}
+	echo '</div>';
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="cs">
@@ -577,8 +597,9 @@ switch ( $_SESSION ['mode'] ) {
 			}
 			else {
 		?>
-		<div class="panel setting">
+		<div class="panel setting teploty">
 		<div class="label">Teploty</div>
+		<div class="sloupec">
 		<label>Nastavené</label> <input type="text" name="required"
 			value="<?php echo radiator_required_target ( $l_radiator );?>"> <br> <label>Noční</label>
 		<input type="text" name="night"
@@ -587,6 +608,8 @@ switch ( $_SESSION ['mode'] ) {
 			value="<?php echo $l_radiator["comfort"];?>"> <br> <label>Korekce</label>
 		<input type="text" name="offset"
 			value="<?php echo $l_radiator["offset"];?>">
+		</div>
+		<?php teploty_required_info ( $l_radiator );?>
 	</div>
 <?php
 			}
@@ -626,11 +649,14 @@ switch ( $_SESSION ['mode'] ) {
 			// Pri uprave profilu zustanou u radiatoru videt jeho vlastni teploty
 			foreach ( $l_vybrane as $l_idx ) {
 				$l_rad = $GLOBALS ['heating'] ['radiators'] [$l_idx];
-				echo '<div class="panel setting"><div class="label">', $l_jeden ? 'Teploty' : 'Teploty – ' . htmlspecialchars ( $l_rad ['name'] ), '</div>';
+				echo '<div class="panel setting teploty"><div class="label">', $l_jeden ? 'Teploty' : 'Teploty – ' . htmlspecialchars ( $l_rad ['name'] ), '</div>';
+				echo '<div class="sloupec">';
 				foreach ( array ('required' => 'Nastavené', 'night' => 'Noční', 'comfort' => 'Denní', 'offset' => 'Korekce' ) as $l_definition => $l_popis ) {
 					$l_hodnota = ($l_definition == 'required') ? radiator_required_target ( $l_rad ) : ($l_rad [$l_definition] ?? '');
 					echo '<label>', $l_popis, '</label> <input type="text" name="teploty[', $l_idx, '][', $l_definition, ']" value="', htmlspecialchars ( ( string ) $l_hodnota ), '"> <br>';
 				}
+				echo '</div>';
+				teploty_required_info ( $l_rad );
 				echo '</div>';
 			}
 			echo '<div style="text-align:center;"><input type="submit" name="teplotysave" value="Uložit teploty">';

@@ -44,6 +44,39 @@ input {
 	width: 4em;
 }
 
+/* Panel Teploty: vlevo editovatelne teploty, vpravo (2. sloupec) ostatni hodnoty required jen pro cteni */
+.panel.setting.teploty {
+	width: 360px;
+}
+
+.panel.setting>.sloupec {
+	display: inline-block;
+	vertical-align: top;
+	width: 175px;
+}
+
+.panel.setting>.sloupec>input {
+	margin: 2px;
+	width: 4em;
+}
+
+.panel.setting>.sloupec>label {
+	display: inline-table;
+	margin-left: 5px;
+	width: 85px;
+}
+
+.panel.setting>.sloupec.stav>label {
+	width: 60px;
+}
+
+.panel.setting>.sloupec.stav>input[readonly] {
+	width: 5em;
+	background-color: #e4e4e4;
+	border: 1px solid #c0c0c0;
+	color: #404040;
+}
+
 .panel.setting>input[type="submit"], .panel.setting>input[type="button"] {
 	width: auto;
 	max-width: calc(100% - 4px);
