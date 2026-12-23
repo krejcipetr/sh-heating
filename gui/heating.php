@@ -17,7 +17,9 @@ radiators_load();
 
 if (isset($_REQUEST['changestate'])) {
     $l_radiator = & $GLOBALS['heating']['radiators'][$_REQUEST['changestate']];
-    $l_radiator['control']['direction'] = $_REQUEST['newstate'];
+    // Zhasnuty plamen = zapnout (denni teplota), horici = vypnout (nocni)
+    $l_radiator['control']['direction'] = ! empty($_REQUEST['newstate']) ? 1 : 0;
+    $l_day = mktime(0, 0, 0);
     // Denni/nocni teplota vcetne pripadneho aktivniho profilu
     $l_effective = radiator_effective($l_radiator);
     $l_radiator['required'] = ($l_radiator['control']['direction']) ? $l_effective['comfort'] : $l_effective['night'];
@@ -26,8 +28,8 @@ if (isset($_REQUEST['changestate'])) {
     	if ( $l_radiator['control']['direction'] ) {
     		$l_radiator['control']['runningfrom'] = date ( FORMAT_DATETIME );
     	}
-    	else {
-    		$l_radiator ['statistic'] ['day'] [$l_day] += (time () - strtotime ( $l_radiator ['control'] ['runningfrom'] )) / 60;
+    	elseif ( ! empty ( $l_radiator ['control'] ['runningfrom'] ) ) {
+    		$l_radiator ['statistic'] ['day'] [$l_day] = ($l_radiator ['statistic'] ['day'] [$l_day] ?? 0) + (time () - strtotime ( $l_radiator ['control'] ['runningfrom'] )) / 60;
     		$l_radiator ['statistic'] ['summary'] += (time () - strtotime ( $l_radiator ['control'] ['runningfrom'] )) / 60;
     		$l_radiator ['control'] ['runningfrom'] = null;
     	}
@@ -125,7 +127,7 @@ foreach ($GLOBALS['heating']['radiators'] as $l_idx => $l_radiator) {
 <?php } ?>
 		<img class="heating"
 			src="<?php echo ($l_radiator['control']["heating"])?'heating.png':'noheating.png';?>"
-			title="topeni" onclick="document.location.href='?changestate=<?php echo $l_idx;?>&newstate=<?php echo (! $l_radiator['control']['direction'])?1:0;?>';">
+			title="topeni" onclick="document.location.href='?changestate=<?php echo $l_idx;?>&newstate=<?php echo (! $l_radiator['control']['heating'])?1:0;?>';">
 		<span class="aktualni"><?php printf("%.1f",$l_radiator["current"]);?></span>
 
 <?php if ( $_SESSION['viewmode']['radiator'][$l_idx]) {
