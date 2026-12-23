@@ -22,7 +22,7 @@ if ( isset ( $_REQUEST ['refresh'] ) ) {
 	radiators_load ();
 }
 
-$l_modes = array ("Radiátory", "Dovolená", "Kotle" );
+$l_modes = array ("Radiátory", "Dovolená", "Kotle", "Statistiky" );
 
 if ( isset ( $_REQUEST ['mode'] ) ) {
 	$_SESSION ['mode'] = intval ( $_REQUEST ['mode'] );
@@ -321,6 +321,17 @@ if ( isset ( $_REQUEST ['sourcesettings'] ) ) {
 	$l_zmena = true;
 }
 
+// Vynulovani statistik doby topeni (vybrane, nebo vse)
+if ( isset ( $_REQUEST ['statsreset'] ) || isset ( $_REQUEST ['statsresetall'] ) ) {
+	$l_jmena = isset ( $_REQUEST ['statsresetall'] ) ? null : array_map ( 'strval', ( array ) ($_REQUEST ['stats'] ?? array ()) );
+	if ( $l_jmena === array () ) {
+		$l_chyba = 'Nevybrali jste žádný radiátor ani kotel k vynulování statistiky.';
+	}
+	elseif ( stats_reset_names ( $l_jmena ) ) {
+		$l_zmena = true;
+	}
+}
+
 foreach ( $GLOBALS ['heating'] ['radiators'] as $l_radiator ) {
 	$l_zmena |= $l_radiator ['conf'] == 'modified';
 }
@@ -442,6 +453,34 @@ switch ( $_SESSION ['mode'] ) {
 		// Konec vseho
 		echo '</div>';
 
+		break;
+
+	// Statistiky doby topeni
+	case 3 :
+		$l_den = mktime ( 0, 0, 0 );
+		echo '<div class="panel setting profily"><div class="label">Statistiky doby topení</div>';
+		echo '<table class="statistiky"><tr><th></th><th>Název</th><th>Dnes</th><th>Celkem</th></tr>';
+		$l_polozky = array ();
+		foreach ( $GLOBALS ['heating'] ['sources'] as $l_source ) {
+			$l_polozky [] = array ('Kotel', $l_source, $l_source ['runningfrom'] ?? null );
+		}
+		foreach ( $GLOBALS ['heating'] ['radiators'] as $l_radiator ) {
+			$l_polozky [] = array ('Radiátor', $l_radiator, $l_radiator ['control'] ['runningfrom'] ?? null );
+		}
+		foreach ( $l_polozky as list ( $l_typ, $l_polozka, $l_od ) ) {
+			// Vcetne prave bezici doby topeni
+			$l_bezi = $l_od ? (time () - strtotime ( $l_od )) / 60 : 0;
+			$l_dnes = floatval ( $l_polozka ['statistic'] ['day'] [$l_den] ?? 0 ) + $l_bezi;
+			$l_celkem = floatval ( $l_polozka ['statistic'] ['summary'] ?? 0 ) + $l_bezi;
+			echo '<tr><td><input type="checkbox" name="stats[]" value="', htmlspecialchars ( $l_polozka ['name'] ), '"></td>';
+			echo '<td>', $l_typ, ' <b>', htmlspecialchars ( $l_polozka ['name'] ), '</b>', $l_od ? ' (topí)' : '', '</td>';
+			printf ( '<td>%.1f&nbsp;hod</td><td>%.1f&nbsp;hod</td></tr>', $l_dnes / 60, $l_celkem / 60 );
+		}
+		echo '</table>';
+		echo '<div class="radek"><input type="submit" name="statsreset" value="Vynulovat vybrané" onclick="return confirm(\'Vynulovat statistiku vybraných radiátorů a kotlů?\');">';
+		echo ' <input type="submit" name="statsresetall" value="Vynulovat vše" onclick="return confirm(\'Vynulovat statistiku všech radiátorů a kotlů?\');"></div>';
+		echo '<div class="radek">Topení, které právě běží, se začne počítat od teď. Původní hodnoty zůstanou v záloze radiators_logs.json.</div>';
+		echo '</div>';
 		break;
 
 	// Dovolena

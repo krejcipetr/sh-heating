@@ -93,6 +93,55 @@ function control_info_radiator ( $a_radiator ) {
 }
 
 /**
+ * Vynuluje statistiku doby topeni, prave bezici topeni se zacne pocitat od $a_ted
+ *
+ * @param array $a_polozka radiator nebo kotel
+ * @param array $a_beh pole, ve kterem je 'runningfrom' (u radiatoru 'control', u kotle samotny kotel)
+ * @param string $a_ted
+ * @return string popis pro vypis
+ */
+function stats_reset ( &$a_polozka, &$a_beh, $a_ted ) {
+	$l_puvodne = floatval ( $a_polozka [ 'statistic' ] [ 'summary' ] ?? 0 );
+	$a_polozka [ 'statistic' ] = array ( 'day' => array (), 'summary' => 0 );
+	if ( ! empty ( $a_beh [ 'runningfrom' ] ) ) {
+		$a_beh [ 'runningfrom' ] = $a_ted;
+		return sprintf ( "%.1f hod -> 0 (topi, pocita se od %s)", $l_puvodne / 60, $a_ted );
+	}
+	return sprintf ( "%.1f hod -> 0", $l_puvodne / 60 );
+}
+
+/**
+ * Vynuluje statistiku vybranych radiatoru a kotlu v $GLOBALS['heating'] (ulozeni je na volajicim).
+ *
+ * @param array|null $a_jmena nazvy radiatoru/kotlu, null = vsechny
+ * @return array nazev => popis vynulovani
+ */
+function stats_reset_names ( $a_jmena = null ) {
+	$l_ted = date ( FORMAT_DATETIME );
+	$l_vysledek = array ();
+	foreach ( array_keys ( $GLOBALS [ 'heating' ] [ 'radiators' ] ) as $l_idx ) {
+		$l_radiator = & $GLOBALS [ 'heating' ] [ 'radiators' ] [ $l_idx ];
+		if ( $a_jmena === null || in_array ( $l_radiator [ 'name' ], $a_jmena, true ) ) {
+			// 'control' nezakladat - podle jeho existence heating_control.php inicializuje novy radiator
+			$l_beh = $l_radiator [ 'control' ] ?? array ();
+			$l_vysledek [ 'Radiator ' . $l_radiator [ 'name' ] ] = stats_reset ( $l_radiator, $l_beh, $l_ted );
+			if ( isset ( $l_radiator [ 'control' ] ) ) {
+				$l_radiator [ 'control' ] = $l_beh;
+			}
+		}
+		unset ( $l_radiator );
+	}
+	foreach ( array_keys ( $GLOBALS [ 'heating' ] [ 'sources' ] ) as $l_idx ) {
+		$l_source = & $GLOBALS [ 'heating' ] [ 'sources' ] [ $l_idx ];
+		if ( $a_jmena === null || in_array ( $l_source [ 'name' ], $a_jmena, true ) ) {
+			$l_vysledek [ 'Kotel ' . $l_source [ 'name' ] ] = stats_reset ( $l_source, $l_source, $l_ted );
+		}
+		unset ( $l_source );
+	}
+	return $l_vysledek;
+}
+
+/**
  *
  * @param array $a_source
  * @return string
