@@ -174,6 +174,10 @@ function bridgeclient_message ( $message ) {
 			case 'config' :
 				fprintf ( STDOUT, "MQTT: Got configuration ... " );
 
+				if ( ! is_array ( $l_config ['radiators'] ?? null ) ) {
+					fprintf ( STDOUT, "bez radiatoru" . PHP_EOL );
+					break;
+				}
 				array_walk ( $l_config ['radiators'], 'radiator_clean' );
 
 				$GLOBALS ['heating'] ['radiators'] =  $l_config ['radiators'];
@@ -218,7 +222,8 @@ function bridgeclient_message ( $message ) {
 
 				fprintf ( STDOUT, "MQTT: New time of synchronization to %s" . PHP_EOL, date ( FORMAT_DATETIME, $l_config ) );
 
-				$l_synchro = $l_config - 60 - 20 * count ( $GLOBALS ['heating'] ['radiators'] );
+				// Synchro muze prijit driv nez config (master ho posila kazdy cyklus) - radiatory jeste nejsou
+				$l_synchro = $l_config - 60 - 20 * count ( $GLOBALS ['heating'] ['radiators'] ?? array () );
 
 				if ( $l_synchro > time () ) {
 					// fprintf ( STDOUT, "Set to %s" . PHP_EOL, date("H:i:s",$l_synchro ));
@@ -236,8 +241,9 @@ function bridgeclient_message ( $message ) {
 
 				break;
 		}
-	} catch ( Exception $e ) {
-		fprintf ( STDERR, "%s", $e->getMessage () );
+	} catch ( Throwable $e ) {
+		// Throwable: i TypeError/Error z PHP 8 - chybna zprava nesmi shodit cely demon
+		fprintf ( STDERR, "MQTT: Chyba zpracovani [%s]: %s v %s:%d" . PHP_EOL, $message->topic, $e->getMessage (), $e->getFile (), $e->getLine () );
 	}
 }
 

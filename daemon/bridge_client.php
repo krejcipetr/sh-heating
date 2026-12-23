@@ -16,6 +16,9 @@ else {
 
 bridge_load ( $l_configfile );
 
+// Radiatory prijdou od mastera zpravou config - do te doby zadne (synchro nebo cteni muze prijit driv)
+$GLOBALS [ 'heating' ] [ 'radiators' ] = array();
+
 bridgeclient_connect ();
 
 $GLOBALS [ 'stop' ] = false;
