@@ -36,11 +36,17 @@ if ( isset( $_REQUEST[ 'changestate' ] ) && !(nocni_rezim () && !empty( $_REQUES
     // Zhasnuty plamen = zapnout (denni teplota), horici = vypnout (nocni), vcetne pripadneho aktivniho profilu.
     // Jen pozadavek (required_new): smer, topeni i statistiku urci regulator az podle teploty potvrzene hlavici.
     // Zapnuty plamen drzi hlavici v MANUAL do nejblizsiho vypnuti podle programu (viz radiator_flame_end).
+    // Zruseni rucniho plamene = zpet do AUTO s teplotou podle programu (jako pri jeho konci, radiator_flame_update),
+    // takze kdyz program prave topi, topi se dal. Nocni teplotu nastavi jen vypnuti topeni bez plamene.
+    $l_rucni = radiator_flame_active ( $l_radiator );
     $l_radiator[ 'flame_until' ] = null;
     $l_effective = radiator_effective ( $l_radiator );
     if ( !empty( $_REQUEST[ 'newstate' ] ) ) {
         radiator_required_request ( $l_radiator, $l_effective[ 'comfort' ] );
         $l_radiator[ 'flame_until' ] = date ( FORMAT_DATETIME, radiator_flame_end ( $l_radiator ) );
+    }
+    elseif ( $l_rucni ) {
+        radiator_required_request ( $l_radiator, radiator_required_by_schedule ( $l_effective ) );
     }
     else {
         radiator_required_request ( $l_radiator, $l_effective[ 'night' ] );
@@ -163,7 +169,7 @@ foreach ( $GLOBALS[ 'heating' ][ 'radiators' ] as $l_idx => $l_radiator ) {
         ?>
         <img class="heating"
              src="<?php echo ($l_radiator[ 'control' ][ "heating" ]) ? 'heating.png' : 'noheating.png'; ?>"
-             title="<?php echo $l_plamen ? 'Ručně do ' . date ( 'H:i', strtotime ( $l_radiator[ 'flame_until' ] ) ) . ' – kliknutím vypnout' : ($l_zapnout ? 'Zapnout denní teplotu' : 'Vypnout – noční teplota'); ?>"
+             title="<?php echo $l_plamen ? 'Ručně do ' . date ( 'H:i', strtotime ( $l_radiator[ 'flame_until' ] ) ) . ' – kliknutím zpět podle programu' : ($l_zapnout ? 'Zapnout denní teplotu' : 'Vypnout – noční teplota'); ?>"
              onclick="document.location.href='?changestate=<?php echo $l_idx; ?>&newstate=<?php echo $l_zapnout ? 1 : 0; ?>';">
         <span class="aktualni"><?php printf ( "%.1f", $l_radiator[ "current" ] ); ?></span>
         <?php if ( radiator_flame_active ( $l_radiator ) ) { ?>
