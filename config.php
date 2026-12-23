@@ -10,8 +10,10 @@ define("delaydisplay", 2);
 
 date_default_timezone_set("Europe/Prague");
 
-// Ceske prostredi - jen LC_TIME, LC_NUMERIC necháváme "C", jinak by printf("%f") psal desetinnou carku
+// Ceske prostredi - jen LC_TIME. LC_NUMERIC vynutime "C", jinak by printf("%f") psal desetinnou carku
+// (nektere buildy PHP, napr. Remi php82/php85, prebiraji pri startu locale ze systemu vcetne LC_NUMERIC)
 setlocale(LC_TIME, "cs_CZ.UTF-8", "cs_CZ.utf8", "cs_CZ");
+setlocale(LC_NUMERIC, "C");
 
 // Format data a casu pro ukladani i zobrazeni (cte se zpet pres strtotime, proto 4mistny rok)
 define("FORMAT_DATETIME", "d.m.Y H:i:s");
