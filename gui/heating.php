@@ -38,10 +38,17 @@ if ( isset( $_REQUEST[ 'changestate' ] ) && !(nocni_rezim () && !empty( $_REQUES
     // Zapnuty plamen drzi hlavici v MANUAL do nejblizsiho vypnuti podle programu (viz radiator_flame_end).
     // Zruseni rucniho plamene = zpet do AUTO s teplotou podle programu (jako pri jeho konci, radiator_flame_update),
     // takze kdyz program prave topi, topi se dal. Nocni teplotu nastavi jen vypnuti topeni bez plamene.
+    // Bez plamene s cekajici zmenou (required_new) kliknuti tu zmenu zrusi - hlavici se znovu posle potvrzena teplota.
+    // V nocnim rezimu ne, tam je cekajici zmena nocni teplota z rezimu.
     $l_rucni = radiator_flame_active ( $l_radiator );
+    $l_zrusit = !$l_rucni && isset( $l_radiator[ 'required_new' ] ) && !nocni_rezim ();
     $l_radiator[ 'flame_until' ] = null;
     $l_effective = radiator_effective ( $l_radiator );
-    if ( !empty( $_REQUEST[ 'newstate' ] ) ) {
+    if ( $l_zrusit ) {
+        $l_radiator[ 'required_new' ] = null;
+        $l_radiator[ 'required_sent' ] = null;
+    }
+    elseif ( !empty( $_REQUEST[ 'newstate' ] ) ) {
         radiator_required_request ( $l_radiator, $l_effective[ 'comfort' ] );
         $l_radiator[ 'flame_until' ] = date ( FORMAT_DATETIME, radiator_flame_end ( $l_radiator ) );
     }
@@ -165,11 +172,22 @@ foreach ( $GLOBALS[ 'heating' ][ 'radiators' ] as $l_idx => $l_radiator ) {
         <?php
         // Bezici rucni plamen jde vzdy vypnout, i kdyz radiator zrovna netopi (ceka na potvrzeni nebo je teplota dosazena)
         $l_plamen = radiator_flame_active ( $l_radiator );
-        $l_zapnout = !$l_plamen && !$l_radiator[ 'control' ][ 'heating' ];
+        // Cekajici zmenu (mimo plamen a nocni rezim) kliknuti zrusi - stejna podminka jako pri zpracovani changestate
+        $l_zrusit = !$l_plamen && isset( $l_radiator[ 'required_new' ] ) && !nocni_rezim ();
+        $l_zapnout = !$l_plamen && !$l_zrusit && !$l_radiator[ 'control' ][ 'heating' ];
+        if ( $l_plamen ) {
+            $l_title = 'Ručně do ' . date ( 'H:i', strtotime ( $l_radiator[ 'flame_until' ] ) ) . ' – kliknutím zpět podle programu';
+        }
+        elseif ( $l_zrusit ) {
+            $l_title = 'Čeká změna na ' . $l_radiator[ 'required_new' ] . ' °C – kliknutím zrušit';
+        }
+        else {
+            $l_title = $l_zapnout ? 'Zapnout denní teplotu' : 'Vypnout – noční teplota';
+        }
         ?>
         <img class="heating"
              src="<?php echo ($l_radiator[ 'control' ][ "heating" ]) ? 'heating.png' : 'noheating.png'; ?>"
-             title="<?php echo $l_plamen ? 'Ručně do ' . date ( 'H:i', strtotime ( $l_radiator[ 'flame_until' ] ) ) . ' – kliknutím zpět podle programu' : ($l_zapnout ? 'Zapnout denní teplotu' : 'Vypnout – noční teplota'); ?>"
+             title="<?php echo htmlspecialchars ( $l_title ); ?>"
              onclick="document.location.href='?changestate=<?php echo $l_idx; ?>&newstate=<?php echo $l_zapnout ? 1 : 0; ?>';">
         <span class="aktualni"><?php printf ( "%.1f", $l_radiator[ "current" ] ); ?></span>
         <?php if ( radiator_flame_active ( $l_radiator ) ) { ?>
