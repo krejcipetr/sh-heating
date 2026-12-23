@@ -411,12 +411,17 @@ switch ( $_SESSION ['mode'] ) {
 
 	// Dovolena
 	case 1 :
-		// Z prniho radiatoru nacti dovolenou
+		// Z prvniho radiatoru nacti dovolenou (nastavuje se vsem stejne)
+		$l_prvni = reset ( $GLOBALS ['heating'] ['radiators'] );
+		$l_dovolena = is_array ( $l_prvni ['dovolena'] ?? null ) ? $l_prvni ['dovolena'] : array ();
+		// ":00" jen k vyplnenemu datu - ulozena je jen hodina
+		$l_od = ! empty ( $l_dovolena ['from'] ) ? $l_dovolena ['from'] . ':00' : '';
+		$l_do = ! empty ( $l_dovolena ['to'] ) ? $l_dovolena ['to'] . ':00' : '';
 		echo '<div class="panel dovolena"><div class="label">Dovolená</div>';
-		echo '<input type="text" name="from" value="', $l_radiator ['dovolena'] ['from'], ':00">';
+		echo '<input type="text" name="from" placeholder="od (prázdné = hned)" title="Např. 24.12.2026 10:00" value="', htmlspecialchars ( $l_od ), '">';
 		echo '&nbsp;-&nbsp;';
-		echo '<input type="text" name="to" value="', $l_radiator ['dovolena'] ['to'], ':00">';
-		echo '<input type="text" name="temp" value="', $l_radiator ['dovolena'] ['temp'], '">';
+		echo '<input type="text" name="to" placeholder="do dd.mm.rrrr hh:00" title="Např. 27.12.2026 15:00" value="', htmlspecialchars ( $l_do ), '">';
+		echo '<input type="text" name="temp" placeholder="teplota °C" value="', htmlspecialchars ( ( string ) ($l_dovolena ['temp'] ?? '') ), '">';
 		echo '<br>';
 		echo '<input type="submit" name="dovolena" value="Uložit">';
 		echo '<input type="submit" name="dovolenadel" value="Vymazat">';
