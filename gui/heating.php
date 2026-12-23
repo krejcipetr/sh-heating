@@ -51,11 +51,16 @@ if (isset($_REQUEST['changestate']) && ! (nocni_rezim() && ! empty($_REQUEST['ne
     semup();
 }
 
-if (isset($_REQUEST['refresh'])) {
+// Okamzite zpracovani: fastfile prerusi cekani daemonu a ten hned projde cely ridici cyklus.
+// Po dokonceni cyklu daemon fastfile smaze - na to se ceka (nejdele 20 s), pak se stranka nacte znovu.
+if (isset($_REQUEST['zpracovat'])) {
     touch(fastfile);
-    sleep(10);
-    radiators_load();
-    semup ();
+    for ($l_i = 0; $l_i < 20 && file_exists(fastfile); $l_i ++) {
+        sleep(1);
+    }
+    // Presmerovani, aby obnoveni stranky nespustilo zpracovani znovu
+    header('Location: heating.php');
+    exit();
 }
 
 if ( isset ( $_REQUEST ['changemode'] ) ) {
@@ -181,7 +186,8 @@ foreach ($GLOBALS['heating']['radiators'] as $l_idx => $l_radiator) {
 
 echo date(FORMAT_DATETIME), " => ", $GLOBALS['heating']['next'];
 ?>
-&nbsp;<a href="?refresh">Obnovit</a>
+&nbsp;<a href="heating.php">Obnovit</a>
+&nbsp;<a href="?zpracovat" title="Spustit hned ridici cyklus (cekani az 20 s)">Zpracovat</a>
 	</div>
 </body>
 </html>
