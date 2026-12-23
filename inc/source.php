@@ -2,7 +2,8 @@
 
 /*
  * Zdroje tepla (kotle) spinaji rele s ESPEasy, ktera odebiraji z MQTT tema
- * source_set/<jmeno kotle> s payloadem true/false (JSON) - posila ho master.
+ * source_set/<jmeno kotle> s payloadem 1/0 - posila ho master.
+ * Skutecny stav rele posila ESPEasy zpet na source_actual/<jmeno kotle>.
  * Primo (HTTP) se s ESPEasy nekomunikuje.
  */
 
@@ -14,6 +15,16 @@
  */
 function source_topic ( $a_source ) {
 	return 'source_set/' . $a_source ['name'];
+}
+
+/**
+ * Hodnota pozadavku pro source_set: 1 = zapnout, 0 = vypnout (bridge_publish ji posle jako JSON cislo)
+ *
+ * @param boolean $a_state
+ * @return integer
+ */
+function source_payload ( $a_state ) {
+	return $a_state ? 1 : 0;
 }
 
 /**
@@ -37,7 +48,7 @@ function source_publish_state ( $a_sources, $a_state, $a_timeout = 10 ) {
 	$l_client->connect ( $GLOBALS ['bridge'] ['host'], $GLOBALS ['bridge'] ['port'] );
 
 	foreach ( $a_sources as $l_source ) {
-		$l_mid = $l_client->publish ( source_topic ( $l_source ), json_encode ( ( bool ) $a_state ), 1 );
+		$l_mid = $l_client->publish ( source_topic ( $l_source ), json_encode ( source_payload ( $a_state ) ), 1 );
 		$l_pending [$l_mid] = $l_source ['name'];
 	}
 
@@ -55,6 +66,48 @@ function source_publish_state ( $a_sources, $a_state, $a_timeout = 10 ) {
 	$l_client->loop ( 100 );
 
 	return empty ( $l_pending );
+}
+
+/**
+ * Prevede payload source_actual/<kotel> od ESPEasy na stav rele.
+ * Prijme 1/0, 1.00/0.00, true/false, on/off (velikost pismen nehraje roli), pripadne v JSON uvozovkach.
+ *
+ * @param string $a_payload
+ * @return boolean
+ */
+function source_parse_state ( $a_payload ) {
+	$l_value = strtolower ( trim ( ( string ) $a_payload, " \t\n\r\0\x0B\"" ) );
+	if ( is_numeric ( $l_value ) ) {
+		return floatval ( $l_value ) != 0;
+	}
+	return in_array ( $l_value, array ('true', 'on' ), true );
+}
+
+/**
+ * Nastavi skutecny stav kotle (hlasi ESPEasy pres source_actual) a pri zmene upravi statistiku behu
+ *
+ * @param array $a_source
+ * @param boolean $a_state
+ * @param integer|null $a_time
+ */
+function source_set_actual ( &$a_source, $a_state, $a_time = null ) {
+	$a_time = $a_time ?? time ();
+	$a_state = ( bool ) $a_state;
+
+	if ( $a_state != ( bool ) ($a_source ['state'] ?? false) ) {
+		if ( $a_state ) {
+			$a_source ['runningfrom'] = date ( FORMAT_DATETIME, $a_time );
+		}
+		elseif ( ! empty ( $a_source ['runningfrom'] ) ) {
+			$l_day = mktime ( 0, 0, 0, date ( 'n', $a_time ), date ( 'j', $a_time ), date ( 'Y', $a_time ) );
+			$l_cas = ($a_time - strtotime ( $a_source ['runningfrom'] )) / 60;
+			$a_source ['statistic'] ['day'] [$l_day] = ($a_source ['statistic'] ['day'] [$l_day] ?? 0) + $l_cas;
+			$a_source ['statistic'] ['summary'] = ($a_source ['statistic'] ['summary'] ?? 0) + $l_cas;
+			$a_source ['runningfrom'] = null;
+		}
+	}
+
+	$a_source ['state'] = $a_state;
 }
 
 /**

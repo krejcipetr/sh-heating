@@ -33,9 +33,10 @@ foreach ( array_keys ( $GLOBALS ['heating'] ['radiators'] ) as $l_idx ) {
 	$l_radiator ['control'] ['direction'] = $l_radiator ['required'] > $l_radiator ['night'];
 	$l_radiator ['control'] ['heating'] = false;
 
-	// Urceni stavu vytapeni podle zdroju
-	foreach ( $l_radiator ['poweredby'] as $l_sourceidx ) {
-		$l_radiator ['control'] ['heating'] |= $GLOBALS ['sources'] [$l_sourceidx] ['state'];
+	// Urceni stavu vytapeni podle skutecneho stavu zdroju
+	foreach ( $l_radiator ['poweredby'] as $l_sourcename ) {
+		$l_source = source_getbyname ( $l_sourcename );
+		$l_radiator ['control'] ['heating'] = $l_radiator ['control'] ['heating'] || ! empty ( $l_source ['state'] );
 	}
 }
 printf ( "End" . PHP_EOL );
@@ -197,24 +198,10 @@ while ( true ) {
 			$l_state |= $l_radiator ['control'] ['heating'];
 		}
 
-		// Nastaveni stavu zdroje
-		bridge_publish('source_set/' . $l_source ['name'], $l_state);
-
-		// Statisika
-		if ( $l_state != $l_source ['state'] ) {
-			if ( $l_state == false ) {
-				$l_cas = (time () - strtotime ( $l_source ['runningfrom'] )) / 60;
-				$l_source ['statistic'] ['day'] [$l_day] += $l_cas;
-				$l_source ['statistic'] ['summary'] += $l_cas;
-				$l_source ['runningfrom'] = null;
-			}
-			else {
-				$l_source ['runningfrom'] = date ( FORMAT_DATETIME );
-			}
-		}
-
-		// Nastaveni aktualniho stavu
-		$l_source ['state'] = $l_state;
+		// Pozadavek na zdroj - rele ESPEasy ho prebira primo z MQTT.
+		// Skutecny stav ('state') a statistiku behu nastavuje az hlaseni source_actual od ESPEasy.
+		bridge_publish ( source_topic ( $l_source ), source_payload ( $l_state ) );
+		$l_source ['requested'] = ( bool ) $l_state;
 	}
 
 	// ZPRAVY

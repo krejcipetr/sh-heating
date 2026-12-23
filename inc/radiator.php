@@ -24,7 +24,7 @@ function control_info_radiator ( $a_radiator ) {
  */
 function control_info_source ( $a_source ) {
 	$l_cas = ($a_source [ 'runningfrom' ]) ? ((time () - strtotime ( $a_source [ 'runningfrom' ] )) / 60) : 0;
-	return sprintf ( "Name: %s" . PHP_EOL, $a_source [ 'name' ] ) . sprintf ( "State: %b" . PHP_EOL, $a_source [ 'state' ] ) . sprintf ( "Today: %.1f hours" . PHP_EOL,
+	return sprintf ( "Name: %s" . PHP_EOL, $a_source [ 'name' ] ) . sprintf ( "State: %b" . PHP_EOL, $a_source [ 'state' ] ) . sprintf ( "Requested: %b" . PHP_EOL, $a_source [ 'requested' ] ?? 0 ) . sprintf ( "Today: %.1f hours" . PHP_EOL,
 			floatval ( ($a_source [ 'statistic' ] [ 'day' ] [ mktime ( 0, 0, 0 ) ] + $l_cas) / 60 ) ) . sprintf ( "Summary: %.1f hours" . PHP_EOL, floatval ( ($a_source [ 'statistic' ] [ 'summary' ] + $l_cas) / 60 ) ) . sprintf (
 			"Running from: %s" . PHP_EOL, $a_source [ 'runningfrom' ] ) . sprintf ( "Time: %.1f min" . PHP_EOL, floatval ( $l_cas ) );
 }
@@ -66,11 +66,15 @@ function & radiator_getbyname ( $a_name ) {
 
 function radiator_clean ( &$l_radiator ) {
 	foreach ( ['pondeli', 'utery', 'streda', 'ctvrtek', 'patek', 'sobota', 'nedele'] as $x ) {
-		$l_radiator[ $x ] = array_filter ( is_array ( $l_radiator[ $x ] ?? null ) ? $l_radiator[ $x ] : [],
-			function ( $v ) {
-				return $v[ 'from' ] != '' && $v[ 'to' ] != '';
+		// Casy zaokrouhlene na 10 minut (jako v hlavici), prazdne a neplatne intervaly pryc
+		$l_intervaly = array();
+		foreach ( is_array ( $l_radiator[ $x ] ?? null ) ? $l_radiator[ $x ] : [] as $v ) {
+			$l_interval = radiator_interval_round ( $v[ 'from' ] ?? '', $v[ 'to' ] ?? '' );
+			if ( $l_interval !== false ) {
+				$l_intervaly[] = $l_interval;
 			}
-		);
+		}
+		$l_radiator[ $x ] = $l_intervaly;
 		usort ( $l_radiator[ $x ], function ( $a, $b ): int {
 			return strcmp ( $a[ 'from' ], $b[ 'from' ] );
 		} );
@@ -164,4 +168,45 @@ function radiator_required_max ( $a_radiator, $a_time = null ) {
 		$l_max = max ( $l_max, floatval ( $a_radiator[ 'dovolena' ][ 'temp' ] ) );
 	}
 	return $l_max;
+}
+
+
+/**
+ * Zaokrouhli cas programu na nejblizsich 10 minut - hlavice Comet Blue umi jen desetiminutove kroky.
+ * Prijme "H:MM", "HH:MM" i "HH.MM"; 24:00 je povoleny konec dne.
+ *
+ * @param string $a_time
+ * @return string|false "HH:MM", nebo false pri neplatnem casu
+ */
+function radiator_time_round ( $a_time ) {
+	if ( !preg_match ( '/^\s*([0-9]{1,2})[:.]([0-9]{2})\s*$/', ( string ) $a_time, $l_m ) ) {
+		return false;
+	}
+	$l_hod = intval ( $l_m[ 1 ] );
+	$l_min = intval ( $l_m[ 2 ] );
+	if ( $l_min > 59 || $l_hod > 24 || ($l_hod == 24 && $l_min > 0) ) {
+		return false;
+	}
+	$l_celkem = min ( 24 * 60, intval ( round ( ($l_hod * 60 + $l_min) / 10 ) ) * 10 );
+	return sprintf ( "%02d:%02d", intdiv ( $l_celkem, 60 ), $l_celkem % 60 );
+}
+
+/**
+ * Zaokrouhli interval programu; vrati false, pokud je neplatny nebo po zaokrouhleni prazdny (od >= do)
+ *
+ * @param string $a_from
+ * @param string $a_to
+ * @return array|false ['from' => "HH:MM", 'to' => "HH:MM"]
+ */
+function radiator_interval_round ( $a_from, $a_to ) {
+	$l_from = radiator_time_round ( $a_from );
+	$l_to = radiator_time_round ( $a_to );
+	// Hlavice Comet Blue bere zacatek 0 jako nevyuzity interval - nejdrivejsi mozny zacatek je 00:10
+	if ( $l_from === '00:00' ) {
+		$l_from = '00:10';
+	}
+	if ( $l_from === false || $l_to === false || $l_from >= $l_to ) {
+		return false;
+	}
+	return array('from' => $l_from, 'to' => $l_to);
 }

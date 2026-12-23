@@ -1,6 +1,6 @@
 <?php
 /*
- * Zapne vsechny kotle - posle source_set/<kotel> = true pres MQTT (rele ESPEasy ho prebira primo).
+ * Zapne vsechny kotle - posle source_set/<kotel> = 1 pres MQTT (rele ESPEasy ho prebira primo).
  * Pouziti: php heatsource_on.php [bridge.json]
  * Pozor: master pri dalsim cyklu nastavi kotle znovu podle radiatoru.
  */

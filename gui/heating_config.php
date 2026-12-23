@@ -115,15 +115,14 @@ if ( isset ( $_REQUEST ['radiatorsettings'] ) ) {
 				if ( empty ( $_REQUEST ['from' . $l_den . $l_idx2] ) || empty ( $_REQUEST ['to' . $l_den . $l_idx2] ) ) {
 					$l_radiator [$l_den] [$l_idx2] = array ('from' => '', 'to' => '' );
 				}
-				elseif ( ! preg_match ( "/[0-9]{1,2}:[0-9]{2}/", $_REQUEST ['from' . $l_den . $l_idx2] ) || ! preg_match ( "/[0-9]{1,2}:[0-9]{2}/", $_REQUEST ['to' . $l_den . $l_idx2] ) ) {
+				// Cas zaokrouhleny na 10 minut - hlavice jemnejsi krok neumi
+				elseif ( ($l_interval = radiator_interval_round ( $_REQUEST ['from' . $l_den . $l_idx2], $_REQUEST ['to' . $l_den . $l_idx2] )) === false ) {
 					if ( $_SESSION ['radiator'] != - 1 ) {
 						unset ( $l_radiator [$l_den] [$l_idx2] );
 					}
 				}
 				else {
-					$_REQUEST ['from' . $l_den . $l_idx2] = strtotime($_REQUEST ['from' . $l_den . $l_idx2]);
-					$_REQUEST ['to' . $l_den . $l_idx2] = strtotime($_REQUEST ['to' . $l_den . $l_idx2]);
-					$l_radiator [$l_den] [$l_idx2] = array ('from' => date("H:i",$_REQUEST ['from' . $l_den . $l_idx2]), 'to' => date("H:i", $_REQUEST ['to' . $l_den . $l_idx2]) );
+					$l_radiator [$l_den] [$l_idx2] = $l_interval;
 				}
 			}
 			ksort($l_radiator[$l_den], SORT_NUMERIC);
@@ -150,7 +149,8 @@ if ( isset ( $_REQUEST ['radiatornextday'] ) ) {
 		unset ( $l_radiator );
 		$l_radiator = &  $GLOBALS ['heating'] ['radiators'] [$l_idx];
 		foreach ( array (0, 1, 2, 3 ) as $l_radek ) {
-			$l_radiator [$l_dalsiden] [$l_radek] = array ('from' => $_REQUEST ['from' . $_REQUEST ['radiatornextdayX'] . $l_radek], 'to' => $_REQUEST ['to' . $_REQUEST ['radiatornextdayX'] . $l_radek] );
+			$l_interval = radiator_interval_round ( $_REQUEST ['from' . $_REQUEST ['radiatornextdayX'] . $l_radek] ?? '', $_REQUEST ['to' . $_REQUEST ['radiatornextdayX'] . $l_radek] ?? '' );
+			$l_radiator [$l_dalsiden] [$l_radek] = ($l_interval !== false) ? $l_interval : array ('from' => '', 'to' => '' );
 		}
 
 		$l_radiator ['conf'] = 'modified';
@@ -359,15 +359,15 @@ switch ( $_SESSION ['mode'] ) {
 			echo '<div class="label">', htmlspecialchars ( $l_denstring ), "</div>";
 			$l_idx2 = - 1;
 			foreach ( $l_radiator [$l_den] as $l_idx2 => $l_interval ) {
-				echo '<input type="text" name="from', $l_den, $l_idx2, '" value="', $l_interval ["from"], '">';
+				echo '<input type="text" name="from', $l_den, $l_idx2, '" title="Čas se zaokrouhlí na 10 minut" value="', $l_interval ["from"], '">';
 				echo '&nbsp;-&nbsp;';
-				echo '<input type="text" name="to', $l_den, $l_idx2, '" value="', $l_interval ["to"], '">';
+				echo '<input type="text" name="to', $l_den, $l_idx2, '" title="Čas se zaokrouhlí na 10 minut" value="', $l_interval ["to"], '">';
 				echo "<br>";
 			}
 			for ( $l_idx2 ++; $l_idx2 < 4; $l_idx2 ++ ) {
-				echo '<input type="text" name="from', $l_den, $l_idx2, '" value="">';
+				echo '<input type="text" name="from', $l_den, $l_idx2, '" title="Čas se zaokrouhlí na 10 minut" value="">';
 				echo '&nbsp;-&nbsp;';
-				echo '<input type="text" name="to', $l_den, $l_idx2, '" value="">';
+				echo '<input type="text" name="to', $l_den, $l_idx2, '" title="Čas se zaokrouhlí na 10 minut" value="">';
 				echo "<br>";
 			}
 

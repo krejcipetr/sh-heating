@@ -79,7 +79,7 @@ function bridgemaster_message ( $message ) {
 			if ( empty ( $l_casti [1] ) )
 				break;
 
-			fprintf ( STDOUT, "MQTT: Actual state of source [%s]" . PHP_EOL, $l_casti [1] );
+			fprintf ( STDOUT, "MQTT: Actual state of source [%s] = %s" . PHP_EOL, $l_casti [1], $message->payload );
 
 			radiators_load ();
 
@@ -90,7 +90,8 @@ function bridgemaster_message ( $message ) {
 				return;
 			}
 
-			$l_source ['state'] = ( bool ) $l_config;
+			// Skutecny stav rele hlasi primo ESPEasy
+			source_set_actual ( $l_source, source_parse_state ( $message->payload ) );
 
 			radiators_save ();
 
