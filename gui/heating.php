@@ -68,7 +68,7 @@ if ( isset ( $_REQUEST ['changemode'] ) ) {
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 <meta charset="utf-8">
-<link rel="stylesheet" type="text/css" href="heating.css" />
+<link rel="stylesheet" type="text/css" href="heating.css?v=<?php echo @filemtime(__DIR__ . '/heating.css');?>" />
 <meta http-equiv="refresh"
 	content="<?php
 
@@ -146,7 +146,8 @@ foreach ($GLOBALS['heating']['radiators'] as $l_idx => $l_radiator) {
 		<div class="profil" title="Hlavice v MANUAL na denní teplotě, pak zpět podle programu">ručně do <?php echo date('H:i', strtotime($l_radiator['flame_until']));?></div>
 <?php } ?>
 <?php if ( radiator_lowbattery($l_radiator) ) { ?>
-		<div class="baterie" title="Slabá baterie v hlavici">&#x1FAAB; vyměnit baterie<?php echo (is_numeric($l_radiator['battery'] ?? null) && $l_radiator['battery'] <= 100) ? ' (' . intval($l_radiator['battery']) . '&nbsp;%)' : '';?></div>
+<?php $l_procenta = (is_numeric($l_radiator['battery'] ?? null) && $l_radiator['battery'] <= 100) ? intval($l_radiator['battery']) . '&nbsp;%' : '';?>
+		<div class="baterie" title="Slabá baterie v hlavici – vyměnit baterie">&#x1FAAB;<?php echo $l_procenta !== '' ? '&nbsp;' . $l_procenta : '';?></div>
 <?php } ?>
 
 <?php if ( $_SESSION['viewmode']['radiator'][$l_idx]) {

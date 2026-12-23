@@ -166,6 +166,10 @@ input {
 }
 /* Aktivni profil radiatoru */
 .heatinginfo>.radiator>.baterie {
+	/* Vpravo pod pozadovanou teplotou - vlevo je profil a plamen */
+	position: absolute;
+	right: 10px;
+	top: 60px;
 	color: #c00000;
 	font-weight: bold;
 	font-size: smaller;

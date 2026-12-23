@@ -347,7 +347,7 @@ foreach ( $GLOBALS ['heating'] ['radiators'] as $l_radiator ) {
 <meta title="Konfigurace vytápění">
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 <meta charset="utf-8">
-<link rel="stylesheet" type="text/css" href="heating.css" />
+<link rel="stylesheet" type="text/css" href="heating.css?v=<?php echo @filemtime(__DIR__ . '/heating.css');?>" />
 <meta http-equiv="refresh"
 	content="<?php  strtotime($GLOBALS['heating']['next'])-time() + 10;?>; url=<?php basename(__FILE__)?>">
 <script>
