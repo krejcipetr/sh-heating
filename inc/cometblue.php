@@ -361,7 +361,7 @@ function cometblue_receiveconf ( $a_mac, $a_pin, $a_dovolena = null ) {
 		}
 	}
 	catch ( Exception $e ) {
-		fprintf ( STDERR, $e->getTraceAsString () . PHP_EOL . $e->getMessage () );
+		fwrite ( STDERR, $e->getTraceAsString () . PHP_EOL . $e->getMessage () . PHP_EOL );
 		return false;
 	}
 	finally {
@@ -463,7 +463,7 @@ function cometblue_sendconf ( $a_radiator, $a_pin ) {
 
 	}
 	catch ( Exception $e ) {
-		fprintf ( STDERR, $e->getTraceAsString () . PHP_EOL . $e->getMessage () );
+		fwrite ( STDERR, $e->getTraceAsString () . PHP_EOL . $e->getMessage () . PHP_EOL );
 		return false;
 	}
 	finally {

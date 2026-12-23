@@ -250,7 +250,7 @@ while ( true ) {
 	}
 
 	// Vypsani na vystup
-	printf ( PHP_EOL . PHP_EOL . $l_message_subjectreport );
+	echo PHP_EOL . PHP_EOL . $l_message_subjectreport;
 }
 
 //bridge_disconnect ();
