@@ -1,5 +1,5 @@
 <?php
-define("testing", true);
+define("testing",false);
 
 define("INTERVAL", (testing) ? 1 : 10);
 define("PIN", "0 0 0 0");
