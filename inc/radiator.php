@@ -308,7 +308,7 @@ function radiator_required_by_schedule ( $a_radiator, $a_time = null ) {
 	$l_den = ['pondeli', 'utery', 'streda', 'ctvrtek', 'patek', 'sobota', 'nedele'] [ intval ( date ( "N", $a_time ) ) - 1 ];
 	$l_cas = date ( "H:i", $a_time );
 	$l_platne = array_filter ( $a_radiator[ $l_den ] ?? [], function ( $l_interval ) use ( $l_cas ) {
-		return $l_interval[ 'from' ] <= $l_cas && $l_cas <= $l_interval[ 'to' ];
+		return $l_interval[ 'from' ] <= $l_cas && $l_cas < $l_interval[ 'to' ];
 	} );
 
 	return floatval ( count ( $l_platne ) > 0 ? $a_radiator[ 'comfort' ] : $a_radiator[ 'night' ] );
